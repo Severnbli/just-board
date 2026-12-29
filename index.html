@@ -144,6 +144,11 @@
     transform-origin: left center;
     pointer-events: none;
   }
+  .groupBounds {
+    position: absolute;
+    outline: 1px dashed #3658e4;
+    pointer-events: none;
+  }
   .handle {
     position: absolute;
     width: 14px;
@@ -487,6 +492,19 @@ function endpoint(point, key, link) {
   scene.append(handle)
 }
 
+function selectionBounds() {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  let smallest = Infinity
+  for (const shape of selected) {
+    left = Math.min(left, shape.x)
+    top = Math.min(top, shape.y)
+    right = Math.max(right, shape.x + shape.size)
+    bottom = Math.max(bottom, shape.y + shape.size)
+    smallest = Math.min(smallest, shape.size)
+  }
+  return { left, top, width: right - left, height: bottom - top, smallest }
+}
+
 function render() {
   scene.replaceChildren()
   renderLinks()
@@ -505,16 +523,25 @@ function render() {
     element.onpointerdown = event => start(event, shape, false)
     element.oncontextmenu = event => openMenu(event, shape)
     scene.append(element)
-    if (selected.includes(shape)) {
-      element.classList.add('selected')
-      if (selected.length > 1 || board.classList.contains('select') || board.classList.contains('linking')) continue
-      const handle = document.createElement('div')
-      handle.className = 'handle'
-      position(handle, shape.x + shape.size, shape.y + shape.size)
-      handle.onpointerdown = event => start(event, shape, true)
-      handle.oncontextmenu = element.oncontextmenu
-      scene.append(handle)
+    if (selected.includes(shape)) element.classList.add('selected')
+  }
+  if (selected.length && selected[0].type !== 'link' && document.querySelector('#move').ariaPressed === 'true') {
+    const bounds = selectionBounds()
+    const { left, top, width, height } = bounds
+    if (selected.length > 1) {
+      const outline = document.createElement('div')
+      outline.className = 'groupBounds'
+      position(outline, left, top)
+      outline.style.width = width + 'px'
+      outline.style.height = height + 'px'
+      scene.append(outline)
     }
+    const handle = document.createElement('div')
+    handle.className = 'handle'
+    position(handle, left + width, top + height)
+    handle.onpointerdown = event => start(event, selected[0], bounds)
+    handle.oncontextmenu = event => openMenu(event, selected[0])
+    scene.append(handle)
   }
   if (pendingPoint) endpoint(pendingPoint, 'from')
   if (selected.length === 1 && selected[0].type === 'link' && document.querySelector('#move').ariaPressed === 'true') {
@@ -712,7 +739,7 @@ board.onpointermove = event => {
     clearTimeout(drag.hold)
     drag.hold = null
   }
-  const { x, y, size } = drag.initial
+  const { x, y } = drag.initial
   if (drag.pan) {
     view.x = x + dx
     view.y = y + dy
@@ -743,7 +770,14 @@ board.onpointermove = event => {
   }
   if (!drag.initialShape) return
   if (drag.resize) {
-    selected[0].size = Math.max(24, size + (dx + dy) / (2 * view.scale))
+    const { left, top, width, height, smallest } = drag.resize
+    const scale = Math.max(24 / smallest, 1 + (dx + dy) / ((width + height) * view.scale))
+    selected.forEach((shape, index) => {
+      const initial = drag.positions[index]
+      shape.x = left + (initial.x - left) * scale
+      shape.y = top + (initial.y - top) * scale
+      shape.size = initial.size * scale
+    })
   } else {
     selected.forEach((shape, index) => {
       if (shape.type === 'link') return
