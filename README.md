@@ -7,3 +7,35 @@ Draw shapes and connect them with lines.
 With Go 1.24 or newer and Make installed, run `make local` and open [the local editor](http://127.0.0.1:8766/). It rebuilds the editor and serves it on loopback without an account, database or environment settings. Stop it with Ctrl+C.
 
 The editor saves one board in this browser profile at this exact origin. Reloading or restarting the server restores the drawing. Clearing site data removes it. Use one tab at a time because the last edit wins across tabs.
+
+## Self-hosting
+
+The shared editor stores drawings in SQLite and sends sign-in codes by email. You’ll need Docker Compose, a domain pointing to your server, an HTTPS reverse proxy, a Cloudflare Turnstile widget and an SMTP account.
+
+1. Put [compose.yaml](compose.yaml) and [.env.example](.env.example) in the same directory on your server. From that directory, create a private configuration file and generate a random key.
+
+   ```sh
+   cp -i .env.example .env
+   chmod 600 .env
+   openssl rand -hex 32
+   ```
+
+2. Fill in `.env` with these settings.
+
+   - Set `PUBLIC_ORIGIN` to your public HTTPS address, such as `https://board.example.org`, without a trailing slash.
+   - Configure Turnstile for that hostname and copy the widget’s site key and secret into `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`.
+   - Set `CODE_DIGEST_KEY` to the generated key and keep it across restarts.
+   - Enter your provider’s `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD`. Set `SMTP_TLS_MODE` to `starttls` or `implicit` as required by your provider. Use an authorized sender address for `SMTP_FROM`.
+
+3. Start the server using the published image.
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   docker compose ps
+   ```
+
+4. Configure your HTTPS proxy to forward requests to `http://127.0.0.1:8765` and preserve the original `Host` header. If you set `JUST_BOARD_PORT` in `.env`, use that port instead.
+5. Open `/login` on your domain, request an email code and sign in. Choose a nickname and create a drawing. Reload the page to verify that the drawing was saved.
+
+Compose stores the database in the `board-data` volume. See [backup and restore](docs/deployment.md#backup-and-restore) for instructions.
