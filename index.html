@@ -253,6 +253,26 @@ document.onkeydown = event => {
   else return
   event.preventDefault()
 }
+// Watch the local preview without interrupting an active drag.
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+  const source = document.documentElement.outerHTML
+  async function checkPreview() {
+    try {
+      const response = await fetch(location.href, { cache: 'no-store' })
+      if (response.ok && !drag) {
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+        if (!drag && page.documentElement.outerHTML !== source) {
+          location.reload()
+          return
+        }
+      }
+    } catch {
+      // Retry when the local server comes back online.
+    }
+    setTimeout(checkPreview, 1000)
+  }
+  checkPreview()
+}
 render()
 </script>
 </html>
