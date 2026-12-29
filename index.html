@@ -725,30 +725,53 @@ properties.onpointerdown = event => {
   input.setPointerCapture(event.pointerId)
   adjustment = {
     input, id: event.pointerId, x: event.clientX,
-    start: input.value === '' ? fontSize(selected[0]) : input.valueAsNumber,
+    value: input.value === '' ? fontSize(selected[0]) : input.valueAsNumber,
+    minimum: input.min === '' ? -Infinity : Number(input.min),
     originals: selected.map(shape => ({ ...shape })),
     moved: false
   }
 }
 
-properties.onpointermove = event => {
-  if (adjustment?.id !== event.pointerId || event.buttons !== 1) return
-  const { input, x, start, originals } = adjustment
-  const distance = event.clientX - x
-  if (!adjustment.moved && Math.abs(distance) < 3) return
-  adjustment.moved = true
-  document.body.classList.add('adjusting')
+function adjustValue(event, distance) {
+  const { input, originals } = adjustment
   const step = event.ctrlKey ? 0.01 : event.shiftKey ? 0.1 : 1
-  const minimum = input.min === '' ? -Infinity : Number(input.min)
-  // Always scale from the original geometry, including after hitting a minimum.
+  adjustment.value = Math.max(adjustment.minimum, rounded(adjustment.value + distance * step))
   selected.forEach((shape, index) => Object.assign(shape, originals[index]))
-  input.value = Math.max(minimum, rounded(start + distance * step))
+  input.value = adjustment.value
   applyProperty(input)
 }
+
+properties.onpointermove = event => {
+  if (adjustment?.id !== event.pointerId || event.buttons !== 1 || document.pointerLockElement) return
+  const distance = event.clientX - adjustment.x
+  if (!adjustment.moved) {
+    if (Math.abs(distance) < 3) return
+    adjustment.moved = true
+    document.body.classList.add('adjusting')
+  }
+  adjustment.x = event.clientX
+  adjustValue(event, distance)
+  if (event.pointerType === 'mouse' && !adjustment.lockRequested &&
+      (event.clientX <= 1 || event.clientX >= innerWidth - 2)) {
+    adjustment.lockRequested = true
+    adjustment.input.requestPointerLock?.()?.catch(() => {})
+  }
+}
+
+document.addEventListener('mousemove', event => {
+  if (adjustment && document.pointerLockElement === adjustment.input && event.buttons === 1 && event.movementX) {
+    adjustValue(event, event.movementX)
+  }
+})
+
+document.addEventListener('mouseup', event => {
+  if (adjustment && event.button === 0) finishAdjustment(false)
+})
 
 function finishAdjustment(cancel) {
   const { input, id, originals, moved } = adjustment
   adjustment = null
+  if (document.pointerLockElement === input) document.exitPointerLock()
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
@@ -769,8 +792,13 @@ properties.onpointerup = event => {
   if (adjustment?.id === event.pointerId) finishAdjustment(false)
 }
 properties.onlostpointercapture = event => {
-  if (adjustment?.id === event.pointerId) finishAdjustment(true)
+  if (adjustment?.id === event.pointerId && document.pointerLockElement !== adjustment.input) finishAdjustment(true)
 }
+
+document.addEventListener('pointerlockchange', () => {
+  if (adjustment?.lockRequested && !document.pointerLockElement) finishAdjustment(true)
+  if (!adjustment && properties.contains(document.pointerLockElement)) document.exitPointerLock()
+})
 
 properties.onkeydown = event => {
   event.stopPropagation()
