@@ -86,6 +86,11 @@
     place-items: center;
     text-align: center;
   }
+  .shape.preview {
+    pointer-events: none;
+    opacity: .7;
+    transform: translate(-50%, -50%);
+  }
   #titleInput {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -250,6 +255,9 @@ let drag
 let clipboard
 let menuPoint
 let lastClick
+let preview
+let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
+let placingWithRightButton = false
 
 try {
   shapes = JSON.parse(localStorage.getItem(key)) || []
@@ -322,6 +330,8 @@ zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
 
 const modes = document.querySelectorAll('nav [aria-pressed]')
 function activateMode(id) {
+  preview?.remove()
+  preview = null
   board.classList.toggle('pan', id === 'pan')
   board.classList.toggle('linking', id === 'link')
   pendingPoint = null
@@ -554,23 +564,53 @@ function render() {
   }
 }
 
-function place(type, size, x, y, title) {
-  selected = [{ type, size, x, y, title }]
-  shapes.push(...selected)
-  render()
-  save()
+function movePreview(event) {
+  cursor = { x: event.clientX, y: event.clientY }
+  if (preview) position(preview, cursor.x, cursor.y)
 }
+
+document.addEventListener('pointermove', movePreview)
+document.addEventListener('pointerdown', event => {
+  movePreview(event)
+  placingWithRightButton = false
+}, true)
 
 for (const type of ['circle', 'square']) {
   document.querySelector('#' + type).onclick = () => {
-    if (board.classList.contains('linking')) activateMode('move')
+    if (drag) return
+    document.querySelector('#titleInput')?.blur()
+    activateMode('move')
+    preview = document.createElement('div')
+    preview.className = 'shape preview ' + type
     const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
-    const offset = shapes.length % 6 * 18
-    place(type, size / view.scale,
-      ((innerWidth - size) / 2 + offset - view.x) / view.scale,
-      ((innerHeight - size + 60) / 2 + offset - view.y) / view.scale)
+    preview.style.width = preview.style.height = size + 'px'
+    position(preview, cursor.x, cursor.y)
+    board.append(preview)
   }
 }
+
+board.addEventListener('pointerdown', event => {
+  if (!preview || ![0, 2].includes(event.button)) return
+  event.preventDefault()
+  event.stopPropagation()
+  placingWithRightButton = event.button === 2
+  const size = preview.offsetWidth / view.scale
+  const type = preview.classList.contains('circle') ? 'circle' : 'square'
+  const x = (event.clientX - view.x) / view.scale - size / 2
+  const y = (event.clientY - view.y) / view.scale - size / 2
+  selected = [{ type, size, x, y }]
+  shapes.push(...selected)
+  lastClick = null
+  activateMode('move')
+  save()
+}, true)
+
+board.addEventListener('contextmenu', event => {
+  if (!placingWithRightButton) return
+  event.preventDefault()
+  event.stopPropagation()
+  placingWithRightButton = false
+}, true)
 
 function openMenu(event, shape) {
   event.preventDefault()
@@ -830,6 +870,7 @@ document.onkeydown = event => {
   }
   else if (key === 'escape') {
     menu.hidden = true
+    if (preview) activateMode('move')
     if (board.classList.contains('linking')) {
       selected = []
       activateMode('move')
