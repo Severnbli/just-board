@@ -1,0 +1,195 @@
+export function cornerRadius(shape) {
+  return shape.type === 'circle' ? 0.5 : (shape.roundness ?? 0) / 200
+}
+
+// Offset from the nearest point on the square inside the rounded corners.
+export function cornerOffset(shape, x, y) {
+  const inset = 0.5 - cornerRadius(shape)
+  const offset = value => value - Math.max(-inset, Math.min(inset, value))
+  return { x: offset(x - 0.5), y: offset(y - 0.5) }
+}
+
+export function borderPoint(shape, x, y) {
+  const radius = cornerRadius(shape)
+  const edge = boardCore.border(x, y, radius === 0.5)
+  const inset = 0.5 - radius
+  if (radius && radius < 0.5 && Math.min(Math.abs(edge.x - 0.5), Math.abs(edge.y - 0.5)) > inset) {
+    // Intersect the center ray with the outer arc of the corner circle.
+    const length = Math.hypot(x - 0.5, y - 0.5)
+    const dx = (x - 0.5) / length
+    const dy = (y - 0.5) / length
+    const projection = inset * (Math.abs(dx) + Math.abs(dy))
+    const offset = inset * (Math.abs(dx) - Math.abs(dy))
+    const distance = projection + Math.sqrt(Math.max(0, radius ** 2 - offset ** 2))
+    return { id: shape.id, x: 0.5 + dx * distance, y: 0.5 + dy * distance }
+  }
+  return { id: shape.id, ...edge }
+}
+
+export function resolvePoint(shapes, point) {
+  if (!point.id) return point
+  const shape = shapes.find(item => item.id === point.id)
+  const edge = borderPoint(shape, point.x, point.y)
+  return { x: shape.x + edge.x * shape.size, y: shape.y + edge.y * shape.size }
+}
+
+export function faceEachOther(shapes, from, to, reconnect = false) {
+  for (const [anchor, other] of [[from, to], [to, from]]) {
+    if (!anchor.id || (!other.id && !reconnect)) continue
+    if (!reconnect && Math.hypot(anchor.x - 0.5, anchor.y - 0.5) > 0.05) continue
+    const shape = shapes.find(item => item.id === anchor.id)
+    const target = other.id ? shapes.find(item => item.id === other.id) : other
+    const radius = (target.size || 0) / 2
+    const x = (target.x + radius - shape.x) / shape.size
+    const y = (target.y + radius - shape.y) / shape.size
+    Object.assign(anchor, borderPoint(shape, x, y))
+  }
+}
+
+export function nearestBorders(shapes, from, to) {
+  if (!from.id || !to.id || from.id === to.id) return
+  const first = shapes.find(shape => shape.id === from.id)
+  const second = shapes.find(shape => shape.id === to.id)
+  const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 })
+  const closest = (shape, target) => {
+    const x = (target.x - shape.x) / shape.size
+    const y = (target.y - shape.y) / shape.size
+    const radius = cornerRadius(shape)
+    if (radius) {
+      const offset = cornerOffset(shape, x, y)
+      const distance = Math.hypot(offset.x, offset.y)
+      if (!distance) return borderPoint(shape, x, y)
+      const scale = radius / distance - 1
+      return { id: shape.id, x: x + offset.x * scale, y: y + offset.y * scale }
+    }
+    return { id: shape.id, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
+  }
+
+  if (first.type === 'square' && second.type === 'square') {
+    // Use the middle of the shared span when parallel edges face each other.
+    const target = {}
+    for (const axis of ['x', 'y']) {
+      const low = Math.max(first[axis], second[axis])
+      const high = Math.min(first[axis] + first.size, second[axis] + second.size)
+      target[axis] = (low + high) / 2
+    }
+    const a = closest(first, target)
+    const b = closest(second, target)
+    if ([a, b].every(point => point.x === 0 || point.x === 1 || point.y === 0 || point.y === 1)) {
+      Object.assign(from, a)
+      Object.assign(to, b)
+      return
+    }
+  }
+
+  // Project onto squares first so a circle faces the nearest edge or corner.
+  const a = closest(first, center(second))
+  const b = closest(second, first.type === 'circle' ? center(first) : resolvePoint(shapes, a))
+  const start = second.type === 'circle' ? a : closest(first, resolvePoint(shapes, b))
+  Object.assign(from, start)
+  Object.assign(to, b)
+}
+
+export function relativeControl(anchor, other, point) {
+  const dx = other.x - anchor.x
+  const dy = other.y - anchor.y
+  const lengthSquared = dx * dx + dy * dy
+  if (!lengthSquared) return { x: 1 / 3, y: 0 }
+  const x = point.x - anchor.x
+  const y = point.y - anchor.y
+  return {
+    x: (x * dx + y * dy) / lengthSquared,
+    y: (y * dx - x * dy) / lengthSquared
+  }
+}
+
+function controlPoint(anchor, other, control = { x: 1 / 3, y: 0 }) {
+  const dx = other.x - anchor.x
+  const dy = other.y - anchor.y
+  return {
+    x: anchor.x + dx * control.x - dy * control.y,
+    y: anchor.y + dy * control.x + dx * control.y
+  }
+}
+
+export function controls(link, from, to) {
+  if (link.relativeControls) {
+    return [controlPoint(from, to, link.startControl), controlPoint(to, from, link.endControl)]
+  }
+  // Older boards stored offsets in pixels, with an implicit bend when absent.
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  const curvature = Math.min(1 / 3, 120 / Math.max(1, distance))
+  const offset = { x: (from.y - to.y) * curvature, y: (to.x - from.x) * curvature }
+  return [from, to].map((point, index) => {
+    const delta = link[index ? 'endControl' : 'startControl'] || offset
+    return { x: point.x + delta.x, y: point.y + delta.y }
+  })
+}
+
+const maxNormalAngle = Math.PI / 3
+
+function angleFromNormal(shapes, endpoint, anchor, target) {
+  if (!endpoint.id) return 0
+  const shape = shapes.find(item => item.id === endpoint.id)
+  let nx = anchor.x - shape.x - shape.size / 2
+  let ny = anchor.y - shape.y - shape.size / 2
+  if (cornerRadius(shape)) {
+    const offset = cornerOffset(shape, (anchor.x - shape.x) / shape.size, (anchor.y - shape.y) / shape.size)
+    nx = offset.x
+    ny = offset.y
+  }
+  const dx = target.x - anchor.x
+  const dy = target.y - anchor.y
+  let forward = dx * nx + dy * ny
+  let sideways = dx * ny - dy * nx
+  if (!cornerRadius(shape)) {
+    const corner = Math.abs(Math.abs(nx) - Math.abs(ny)) < 1e-8 * shape.size
+    const horizontal = corner ? dx * nx >= dy * ny : Math.abs(nx) > Math.abs(ny)
+    forward = horizontal ? dx * nx : dy * ny
+    sideways = horizontal ? -dy * nx : dx * ny
+  }
+  return Math.atan2(-sideways, forward)
+}
+
+// Keep all four points on the outward side of the supporting line.
+function bendLimit(shapes, endpoint, anchor, other, near, far, side) {
+  if (!endpoint.id) return Infinity
+  const angle = side * angleFromNormal(shapes, endpoint, anchor, other)
+  // 60° from the normal leaves at least 30° from the surface.
+  const room = maxNormalAngle - angle
+  if (room <= 0 || angle < -maxNormalAngle) return 0
+  const tangentLimit = room >= Math.PI / 2 ? Infinity : near.x * Math.tan(room)
+  const farLimit = angle < 0 ? (1 - far.x) / Math.tan(-angle) : Infinity
+  return Math.min(tangentLimit, farLimit)
+}
+
+export function randomBend() {
+  const control = () => ({ x: 0.2 + Math.random() * 0.25, y: 0.12 + Math.random() * 0.28 })
+  return { start: control(), end: control(), side: Math.random() < 0.5 ? -1 : 1 }
+}
+
+export function applyBend(shapes, link, bend) {
+  const { start, end, side } = bend
+  const from = resolvePoint(shapes, link.from)
+  const to = resolvePoint(shapes, link.to)
+  // Reversing the local axes at the far end puts the handles on opposite sides.
+  for (const sign of [side, -side]) {
+    const limit = Math.min(
+      bendLimit(shapes, link.from, from, to, start, end, sign),
+      bendLimit(shapes, link.to, to, from, end, start, sign)
+    )
+    if (limit < 0.05) continue
+    link.startControl = { x: start.x, y: sign * Math.min(start.y, limit) }
+    link.endControl = { x: end.x, y: sign * Math.min(end.y, limit) }
+    return true
+  }
+  return false
+}
+
+export function randomizeLink(shapes, link) {
+  if (link.variant === 'simple') return
+  if (!applyBend(shapes, link, randomBend()) && !link.startControl) {
+    link.startControl = { x: 1 / 3, y: 0 }
+    link.endControl = { x: 1 / 3, y: 0 }
+  }
+}
