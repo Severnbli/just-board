@@ -550,18 +550,17 @@ function renderInspector() {
   const link = first.type === 'link'
   properties.hidden = link
   if (link) {
-    figureName.textContent = group ? 'Links' : 'Link'
+    figureName.textContent = 'Link'
     return
   }
   const figures = selected.filter(shape => shape.type !== 'link')
   const type = selected.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   const bounds = selectionBounds()
-  const multipleFigures = figures.length > 1
-  document.querySelector('#singleSize').hidden = multipleFigures
-  document.querySelector('#groupSize').hidden = !multipleFigures
-  showInput(inputs.x, bounds.left + (multipleFigures ? bounds.width / 2 : 0))
-  showInput(inputs.y, bounds.top + (multipleFigures ? bounds.height / 2 : 0))
+  document.querySelector('#singleSize').hidden = group
+  document.querySelector('#groupSize').hidden = !group
+  showInput(inputs.x, bounds.left + (group ? bounds.width / 2 : 0))
+  showInput(inputs.y, bounds.top + (group ? bounds.height / 2 : 0))
   showInput(inputs.size, first.size)
   inputs.width.min = rounded(bounds.width * 24 / bounds.smallest)
   inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
@@ -742,7 +741,7 @@ function render() {
   if (selected.length && selected[0].type !== 'link' && document.querySelector('#move').ariaPressed === 'true') {
     const bounds = selectionBounds()
     const { left, top, width, height } = bounds
-    if (selected.filter(shape => shape.type !== 'link').length > 1) {
+    if (selected.length > 1) {
       const outline = document.createElement('div')
       outline.className = 'groupBounds'
       position(outline, left, top)
@@ -882,7 +881,7 @@ paste.onclick = () => {
   const dy = menu.hidden ? 24 / view.scale :
     (menuPoint.y - view.y) / view.scale - first.size / 2 - first.y
   const ids = new Map()
-  selected = clipboard.map(shape => {
+  const pasted = clipboard.map(shape => {
     if (shape.type === 'link') {
       return {
         ...shape,
@@ -894,7 +893,8 @@ paste.onclick = () => {
     ids.set(shape.id, id)
     return { ...shape, id, x: shape.x + dx, y: shape.y + dy }
   })
-  shapes.push(...selected)
+  shapes.push(...pasted)
+  selected = pasted.filter(shape => shape.type !== 'link')
   copy.click()
   render()
   save()
@@ -939,10 +939,12 @@ function start(event, shape, resize) {
     if (selected.includes(shape)) {
       selected = selected.filter(item => item !== shape)
     } else if (shape.type === 'link') {
-      selected.push(shape)
+      if (selected.length) return
+      selected = [shape]
+    } else if (selected[0]?.type === 'link') {
+      selected = [shape]
     } else {
-      // Keep figures first so the inspector and resize handle use figure bounds.
-      selected.unshift(shape)
+      selected.push(shape)
     }
     render()
     return
@@ -1052,7 +1054,6 @@ board.onpointermove = event => {
     selected.forEach((shape, index) => {
       const initial = drag.positions[index]
       if (shape.type === 'link') {
-        if (drag.initialShape.type !== 'link') return
         const from = moveEndpoint(initial.from, dx / view.scale, dy / view.scale)
         const to = moveEndpoint(initial.to, dx / view.scale, dy / view.scale)
         const a = resolvePoint(from)

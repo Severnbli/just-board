@@ -29,7 +29,7 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 
 ## Shapes and selection
 
-In Move, Select or Pan, Ctrl+left-click a shape or link to add it to the selection or remove it if already selected. Ctrl+left-click on blank space keeps the selection.
+In Move, Select or Pan, Ctrl+left-click a shape to toggle it in the selection. Selecting a shape clears any selected link. Ctrl+left-click a link to toggle it when no shapes are selected. Ctrl+left-click on blank space keeps the selection.
 
 Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
