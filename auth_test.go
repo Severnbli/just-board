@@ -57,6 +57,32 @@ func TestLogin(t *testing.T) {
 	}
 }
 
+func TestNicknameSubmission(t *testing.T) {
+	a := testApp(t)
+	var code string
+	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	issue := post(a, "/auth/code", url.Values{"email": {"a@example.org"}, "token": {"valid"}}, nil)
+	login := post(a, "/auth/verify", url.Values{"code": {code}}, issue.Result().Cookies()[0])
+	session := login.Result().Cookies()[1]
+	const path = "/account?next=%2Fdrawings"
+	page := httptest.NewRequest("GET", path, nil)
+	page.AddCookie(session)
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, page)
+	if w.Code != 200 || w.Header().Get("Referrer-Policy") != "same-origin" {
+		t.Fatal(w.Code, w.Header().Get("Referrer-Policy"))
+	}
+	form := url.Values{"nickname": {"Alex"}, "next": {"/drawings"}}
+	if post(a, path, form, session).Code != 403 {
+		t.Fatal("accepted missing CSRF token")
+	}
+	form.Set("csrf", a.session(page).csrf)
+	result := post(a, path, form, session)
+	if result.Code != 303 || result.Header().Get("Location") != "/drawings" || a.session(page).nickname != "Alex" {
+		t.Fatal("nickname submission failed", result.Code)
+	}
+}
+
 func TestChallengeLimits(t *testing.T) {
 	a := testApp(t)
 	a.send = func(to, subject, body string) error { return nil }
