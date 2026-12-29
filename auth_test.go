@@ -1,0 +1,79 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func testApp(t *testing.T) *app {
+	db, err := openStore(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return &app{db: db, settings: settings{origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
+}
+
+func post(a *app, path string, data url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("POST", path, strings.NewReader(data.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", a.origin)
+	if cookie != nil {
+		r.AddCookie(cookie)
+	}
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, r)
+	return w
+}
+
+func TestLogin(t *testing.T) {
+	a := testApp(t)
+	var code string
+	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
+	result := post(a, "/auth/code", data, nil)
+	if result.Code != 204 {
+		t.Fatal(result.Code)
+	}
+	challenge := result.Result().Cookies()[0]
+	verify := url.Values{"code": {code}}
+	if post(a, "/auth/verify", verify, nil).Code != 400 {
+		t.Fatal("unbound challenge")
+	}
+	status := make(chan int, 2)
+	for range 2 {
+		go func() { status <- post(a, "/auth/verify", verify, challenge).Code }()
+	}
+	if first, second := <-status, <-status; first+second != 604 {
+		t.Fatal(first, second)
+	}
+	var count int
+	if err := a.db.QueryRow("SELECT count(*) FROM sessions").Scan(&count); err != nil || count != 1 {
+		t.Fatal(count, err)
+	}
+}
+
+func TestChallengeLimits(t *testing.T) {
+	a := testApp(t)
+	a.send = func(to, subject, body string) error { return nil }
+	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
+	result := post(a, "/auth/code", data, nil)
+	if result.Code != 204 {
+		t.Fatal(result.Code)
+	}
+	if post(a, "/auth/code", data, nil).Code != 429 {
+		t.Fatal("resend delay")
+	}
+	challenge := result.Result().Cookies()[0]
+	for range 5 {
+		post(a, "/auth/verify", url.Values{"code": {"wrong"}}, challenge)
+	}
+	var failures int
+	if err := a.db.QueryRow("SELECT failures FROM challenges").Scan(&failures); err != nil || failures != 5 {
+		t.Fatal(failures, err)
+	}
+}
