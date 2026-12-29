@@ -250,14 +250,9 @@
     gap: 8px;
   }
   aside header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
     padding-bottom: 12px;
     border-bottom: 1px solid #dfe4ea;
   }
-  aside header span { color: #536477; font-size: 13px }
   footer {
     position: fixed;
     bottom: 8px;
