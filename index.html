@@ -131,6 +131,19 @@
     border: 2px solid #3658e4;
     cursor: move;
   }
+  .endpoint.control {
+    background: #ffe2ac;
+    border-color: #b77824;
+    width: 11px;
+    height: 11px;
+  }
+  .guide {
+    position: absolute;
+    height: 0;
+    border-top: 1px dashed #b77824;
+    transform-origin: left center;
+    pointer-events: none;
+  }
   .endpoint.start { background: #3658e4 }
   .handle {
     position: absolute;
@@ -251,6 +264,10 @@ for (const shape of shapes) {
   if (shape.id) nextId = Math.max(nextId, shape.id + 1)
 }
 
+for (const link of shapes) {
+  if (link.type === 'link') faceEachOther(link.from, link.to)
+}
+
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(shapes))
@@ -312,7 +329,15 @@ function activateMode(id) {
 
 for (const button of modes) button.onclick = () => activateMode(button.id)
 
-function pointAt(event) {
+function borderPoint(shape, x, y) {
+  const dx = x - 0.5
+  const dy = y - 0.5
+  const distance = shape.type === 'circle' ? Math.hypot(dx, dy) : Math.max(Math.abs(dx), Math.abs(dy))
+  if (!distance) return { id: shape.id, x: 1, y: 0.5 }
+  return { id: shape.id, x: 0.5 + dx / (2 * distance), y: 0.5 + dy / (2 * distance) }
+}
+
+function pointAt(event, fallback) {
   const x = (event.clientX - view.x) / view.scale
   const y = (event.clientY - view.y) / view.scale
   for (const shape of shapes.slice().reverse()) {
@@ -324,22 +349,40 @@ function pointAt(event) {
     shape.id ||= nextId++
     return { id: shape.id, x: u, y: v }
   }
-  return { x, y }
+  if (fallback) {
+    const shape = shapes.find(item => item.id === fallback)
+    return { id: fallback, x: (x - shape.x) / shape.size, y: (y - shape.y) / shape.size }
+  }
+  return null
 }
 
 function resolvePoint(point) {
   if (!point.id) return point
   const shape = shapes.find(item => item.id === point.id)
-  return { x: shape.x + point.x * shape.size, y: shape.y + point.y * shape.size }
+  const edge = borderPoint(shape, point.x, point.y)
+  return { x: shape.x + edge.x * shape.size, y: shape.y + edge.y * shape.size }
+}
+
+function faceEachOther(from, to) {
+  for (const [anchor, other] of [[from, to], [to, from]]) {
+    if (!anchor.id || !other.id) continue
+    if (Math.hypot(anchor.x - 0.5, anchor.y - 0.5) > 0.05) continue
+    const shape = shapes.find(item => item.id === anchor.id)
+    const target = shapes.find(item => item.id === other.id)
+    anchor.x = (target.x + target.size / 2 - shape.x) / shape.size
+    anchor.y = (target.y + target.size / 2 - shape.y) / shape.size
+  }
 }
 
 function connect(event) {
   const point = pointAt(event)
+  if (!point) return
   if (!pendingPoint) {
     pendingPoint = point
     render()
     return
   }
+  faceEachOther(pendingPoint, point)
   const first = resolvePoint(pendingPoint)
   const second = resolvePoint(point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
@@ -365,12 +408,9 @@ function renderLinks() {
     const y1 = from.y
     const x2 = to.x
     const y2 = to.y
-    const distance = Math.hypot(x2 - x1, y2 - y1)
-    const curvature = Math.min(1 / 3, 120 / Math.max(1, distance))
-    const dx = (y1 - y2) * curvature
-    const dy = (x2 - x1) * curvature
+    const [a, b] = controls(link, from, to)
     path.setAttribute('fill', 'none')
-    path.setAttribute('d', `M${x1} ${y1} C${x1 + dx} ${y1 + dy} ${x2 + dx} ${y2 + dy} ${x2} ${y2}`)
+    path.setAttribute('d', `M${x1} ${y1} C${a.x} ${a.y} ${b.x} ${b.y} ${x2} ${y2}`)
     const hit = path.cloneNode()
     hit.setAttribute('stroke', 'transparent')
     hit.setAttribute('stroke-width', 14 / view.scale)
@@ -381,10 +421,31 @@ function renderLinks() {
   }
 }
 
+function controls(link, from, to) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  const curvature = Math.min(1 / 3, 120 / Math.max(1, distance))
+  const offset = { x: (from.y - to.y) * curvature, y: (to.x - from.x) * curvature }
+  return [from, to].map((point, index) => {
+    const delta = link[index ? 'endControl' : 'startControl'] || offset
+    return { x: point.x + delta.x, y: point.y + delta.y }
+  })
+}
+
 function endpoint(point, key, link) {
   const handle = document.createElement('div')
   handle.className = 'endpoint' + (key === 'from' ? ' start' : '')
   handle.title = key === 'from' ? 'Start point' : 'End point'
+  if (key.endsWith('Control')) {
+    handle.classList.add('control')
+    handle.title = key === 'startControl' ? 'Start direction' : 'End direction'
+    const anchor = resolvePoint(link[key === 'startControl' ? 'from' : 'to'])
+    const guide = document.createElement('div')
+    guide.className = 'guide'
+    position(guide, anchor.x, anchor.y)
+    guide.style.width = Math.hypot(point.x - anchor.x, point.y - anchor.y) + 'px'
+    guide.style.transform = `rotate(${Math.atan2(point.y - anchor.y, point.x - anchor.x)}rad)`
+    scene.append(guide)
+  }
   const { x, y } = resolvePoint(point)
   position(handle, x, y)
   if (link) {
@@ -434,6 +495,9 @@ function render() {
   if (pendingPoint) endpoint(pendingPoint, 'from')
   if (selected.length === 1 && selected[0].type === 'link' && document.querySelector('#move').ariaPressed === 'true') {
     const [link] = selected
+    const [a, b] = controls(link, resolvePoint(link.from), resolvePoint(link.to))
+    endpoint(a, 'startControl', link)
+    endpoint(b, 'endControl', link)
     endpoint(link.from, 'from', link)
     endpoint(link.to, 'to', link)
   }
@@ -595,11 +659,26 @@ board.onpointermove = event => {
   const dy = event.clientY - drag.y
   if (drag.link) {
     if (dx || dy) {
-      const point = pointAt(event)
+      if (drag.key.endsWith('Control')) {
+        const anchor = resolvePoint(drag.link[drag.key === 'startControl' ? 'from' : 'to'])
+        drag.link[drag.key] = {
+          x: (event.clientX - view.x) / view.scale - anchor.x,
+          y: (event.clientY - view.y) / view.scale - anchor.y
+        }
+        render()
+        return
+      }
+      const point = pointAt(event, drag.link[drag.key].id)
+      if (!point) return
       const other = resolvePoint(drag.link[drag.key === 'from' ? 'to' : 'from'])
       const target = resolvePoint(point)
       if (Math.hypot(target.x - other.x, target.y - other.y) < 1 / view.scale) return
-      drag.link[drag.key] = point
+      if (point.id) {
+        const shape = shapes.find(item => item.id === point.id)
+        drag.link[drag.key] = borderPoint(shape, point.x, point.y)
+      } else {
+        drag.link[drag.key] = point
+      }
       render()
     }
     return
