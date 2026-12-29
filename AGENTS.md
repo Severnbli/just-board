@@ -16,6 +16,8 @@ Use this reference when changing input handling or testing the editor. The toolb
 
 ## Tools
 
+Editor shortcuts use physical key positions. The labels below refer to the US QWERTY layout and work with other input languages.
+
 | Key | Tool | Pointer action |
 | --- | --- | --- |
 | 1 | Circle | Place a circle centered on the pointer. |

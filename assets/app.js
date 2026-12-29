@@ -1106,7 +1106,11 @@ board.onlostpointercapture = event => {
     drag = null
   }
 }
-const toolShortcuts = { '1': 'circle', '2': 'square', '3': 'link', q: 'select', w: 'move', e: 'pan' }
+const toolShortcuts = {
+  Digit1: 'circle', Digit2: 'square', Digit3: 'link',
+  Numpad1: 'circle', Numpad2: 'square', Numpad3: 'link',
+  KeyQ: 'select', KeyW: 'move', KeyE: 'pan'
+}
 document.addEventListener('keydown', event => {
   if (adjustment) {
     event.stopPropagation()
@@ -1119,24 +1123,25 @@ document.addEventListener('keydown', event => {
 document.onkeydown = event => {
   if (drag || adjustment) return
   const shortcut = event.ctrlKey || event.metaKey
-  const key = event.key.toLowerCase()
-  if (shortcut && !event.altKey && key === 'z') {
+  const { code, key } = event
+  if (shortcut && !event.altKey && code === 'KeyZ') {
     menu.hidden = true
     const action = event.shiftKey ? redo : undo
     action.click()
   }
-  else if (shortcut && !event.altKey && !event.shiftKey && key === 'a') selectAll.click()
-  else if (!shortcut && !event.altKey && !event.shiftKey && ['z', 'x', 'c'].includes(key)) {
+  else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyA') selectAll.click()
+  else if (!shortcut && !event.altKey && !event.shiftKey && ['KeyZ', 'KeyX', 'KeyC'].includes(code)) {
     if (event.repeat) return
-    if (key === 'z') focusAll.click()
-    else if (key === 'x') focusSelection.click()
+    if (code === 'KeyZ') focusAll.click()
+    else if (code === 'KeyX') focusSelection.click()
     else goToCursor.click()
   }
-  else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
+  else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, code)) {
+    if (code.startsWith('Numpad') && key !== code.slice(-1)) return
     menu.hidden = true
-    if (!event.repeat) document.getElementById(toolShortcuts[key]).click()
+    if (!event.repeat) document.getElementById(toolShortcuts[code]).click()
   }
-  else if (key === 'escape') {
+  else if (key === 'Escape') {
     menu.hidden = true
     if (preview) activateMode('move')
     if (board.classList.contains('linking')) {
@@ -1144,9 +1149,9 @@ document.onkeydown = event => {
       activateMode('move')
     }
   }
-  else if (selected.length && (key === 'delete' || key === 'backspace')) remove.click()
-  else if (shortcut && key === 'c' && selected.length) copy.click()
-  else if (shortcut && key === 'v' && clipboard) {
+  else if (selected.length && (key === 'Delete' || key === 'Backspace')) remove.click()
+  else if (shortcut && code === 'KeyC' && selected.length) copy.click()
+  else if (shortcut && code === 'KeyV' && clipboard) {
     menu.hidden = true
     paste.click()
   }
