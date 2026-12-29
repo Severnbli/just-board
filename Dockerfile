@@ -1,10 +1,8 @@
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY . .
-RUN apk add --no-cache ca-certificates && mkdir /data && chown 65532:65532 /data && \
-    GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o internal/web/assets/board.wasm ./cmd/board && \
-    cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" internal/web/assets/ && \
-    go test ./... && CGO_ENABLED=0 go build -trimpath -o just-board ./cmd/just-board
+RUN apk add --no-cache ca-certificates make && mkdir /data && chown 65532:65532 /data && \
+    make test build
 
 FROM scratch
 COPY --from=build /src/just-board /just-board

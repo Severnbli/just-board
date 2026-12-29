@@ -8,7 +8,7 @@ Draw shapes and connect them with lines.
 - [cmd/board](cmd/board) exposes the [drawing engine](internal/board) to the browser through WebAssembly.
 - [internal/web](internal/web) embeds the editor and its assets. The server serves the same URLs in both modes and substitutes the browser storage adapter in local mode.
 
-Run `make build` to generate the WebAssembly files and build the server. On a fresh checkout, build before running Go tests so the embedded files exist.
+Run `make test` to test the project or `make build` to build the server. Both commands generate the embedded WebAssembly files first.
 
 ## Local editor
 
