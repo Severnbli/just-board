@@ -21,12 +21,16 @@ const focusSelection = document.querySelector('#focusSelection')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu[aria-label="Shape actions"]')
 const linkButton = document.querySelector('#link')
-const linkVariants = document.querySelector('#linkVariants')
+const squareButton = document.querySelector('#square')
+const variantMenus = document.querySelectorAll('menu[id$="Variants"]')
 const resetCurve = document.querySelector('#resetCurve')
 const randomCurve = document.querySelector('#randomCurve')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
-const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
+const coordinates = document.querySelector('#coordinates')
+const boardName = new URLSearchParams(location.search).get('board') || 'default'
+const key = 'just-board:' + boardName
+const legacyKey = 'whiteboard:' + boardName
 const viewKey = 'view:' + key
 const toolKey = 'tool:' + key
 let shapes = []
@@ -40,8 +44,16 @@ let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 let placingWithRightButton = false
 
 try {
-  const saved = JSON.parse(sessionStorage.getItem(viewKey))
-  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
+  shapes = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(legacyKey)) || []
+} catch {
+  status.textContent = 'Browser storage unavailable'
+}
+
+if (!shapes.length) centerOrigin()
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem(viewKey) ?? sessionStorage.getItem('view:' + legacyKey))
+  if (shapes.length && saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
       Number.isFinite(saved.scale) && saved.scale >= 0.2 && saved.scale <= 4) {
     Object.assign(view, saved)
     updateView()
@@ -51,21 +63,18 @@ try {
 }
 
 window.addEventListener('pagehide', () => {
+  commitInspector()
   try {
     sessionStorage.setItem(viewKey, JSON.stringify(view))
     const mode = drag?.previousMode || drag?.previousTool || document.querySelector('nav [aria-pressed="true"]').id
     const tool = preview ? (preview.classList.contains('circle') ? 'circle' : 'square') : mode
-    sessionStorage.setItem(toolKey, JSON.stringify({ tool, variant: linkButton.dataset.variant }))
+    sessionStorage.setItem(toolKey, JSON.stringify({
+      tool, variant: linkButton.dataset.variant, squareVariant: squareButton.dataset.variant
+    }))
   } catch {
     // View and tool persistence are optional when browser storage is unavailable.
   }
 })
-
-try {
-  shapes = JSON.parse(localStorage.getItem(key)) || []
-} catch {
-  status.textContent = 'Browser storage unavailable'
-}
 
 let pendingPoint
 let nextId = 1
@@ -109,6 +118,7 @@ function restoreRevision(direction) {
   menu.hidden = true
   shapes = JSON.parse(boardCore.step(direction))
   selected = []
+  if (!shapes.length) centerOrigin()
   activateMode('move')
   save()
 }
@@ -126,7 +136,14 @@ function position(element, x, y) {
   element.style.top = y + 'px'
 }
 
+function centerOrigin() {
+  view.x = innerWidth / 2
+  view.y = innerHeight / 2
+  updateView()
+}
+
 function updateView() {
+  updateCoordinates()
   positionLinkTools()
   scene.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
@@ -230,31 +247,34 @@ function showMode(id) {
 }
 
 function closeVariants() {
-  linkVariants.hidden = true
-  linkButton.ariaExpanded = 'false'
+  for (const options of variantMenus) options.hidden = true
+  linkButton.ariaExpanded = squareButton.ariaExpanded = 'false'
 }
 
-linkButton.oncontextmenu = event => {
-  event.preventDefault()
-  menu.hidden = true
-  linkVariants.hidden = false
-  linkButton.ariaExpanded = 'true'
-  const rect = linkButton.getBoundingClientRect()
-  position(linkVariants, Math.min(rect.left, innerWidth - linkVariants.offsetWidth), rect.bottom)
-}
-
-const variants = linkVariants.querySelectorAll('button')
-function setLinkVariant(option) {
-  linkButton.dataset.variant = option.dataset.variant
-  for (const button of variants) button.ariaPressed = String(button === option)
-  linkButton.title = option.textContent.trim() + ' link (3)'
-}
-
-for (const option of variants) {
-  option.onclick = () => {
-    setLinkVariant(option)
-    activateMode('link')
+for (const button of [squareButton, linkButton]) {
+  const options = document.querySelector('#' + button.id + 'Variants')
+  button.oncontextmenu = event => {
+    event.preventDefault()
+    closeVariants()
+    menu.hidden = true
+    options.hidden = false
+    button.ariaExpanded = 'true'
+    const rect = button.getBoundingClientRect()
+    position(options, Math.min(rect.left, innerWidth - options.offsetWidth), rect.bottom)
   }
+  for (const option of options.querySelectorAll('button')) {
+    option.onclick = () => {
+      setVariant(button, option)
+      button.click()
+    }
+  }
+}
+
+function setVariant(button, option) {
+  button.dataset.variant = option.dataset.variant
+  for (const item of option.parentElement.children) item.ariaPressed = String(item === option)
+  const shortcut = button === squareButton ? 'square (2)' : 'link (3)'
+  button.title = option.textContent.trim() + ' ' + shortcut
 }
 
 function activateMode(id) {
@@ -615,10 +635,14 @@ const inspector = document.querySelector('aside')
 const figureName = document.querySelector('#figureName')
 
 const properties = document.querySelector('#properties')
-const inputs = Object.fromEntries([...properties.querySelectorAll('input')].map(input => [input.name, input]))
+const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
 
-function fontSize(shape) {
-  return shape.fontSize ?? Math.min(16, shape.size / 6)
+function fontSize(shape, field = 'title') {
+  return shape[field + 'FontSize'] ?? shape.fontSize ?? Math.min(16, shape.size / 6)
+}
+
+function commitInspector() {
+  if (properties.contains(document.activeElement)) document.activeElement.blur()
 }
 
 function rounded(value) {
@@ -648,7 +672,7 @@ function renderInspector() {
   document.querySelector('#singleSize').hidden = group
   document.querySelector('#groupSize').hidden = !group
   showInput(inputs.x, bounds.left + (group ? bounds.width / 2 : 0))
-  showInput(inputs.y, bounds.top + (group ? bounds.height / 2 : 0))
+  showInput(inputs.y, -(bounds.top + (group ? bounds.height / 2 : 0)))
   showInput(inputs.size, first.size)
   inputs.width.min = rounded(bounds.width * 24 / bounds.smallest)
   inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
@@ -656,8 +680,13 @@ function renderInspector() {
   showInput(inputs.height, bounds.height)
   const title = first.title || ''
   showInput(inputs.title, figures.every(shape => (shape.title || '') === title) ? title : undefined)
-  const font = fontSize(first)
-  showInput(inputs.fontSize, figures.every(shape => fontSize(shape) === font) ? font : undefined)
+  inputs.description.closest('.textFields').hidden = !figures.every(shape => shape.variant === 'note')
+  const description = first.description || ''
+  showInput(inputs.description, figures.every(shape => (shape.description || '') === description) ? description : undefined)
+  for (const field of ['title', 'description']) {
+    const font = fontSize(first, field)
+    showInput(inputs[field + 'FontSize'], figures.every(shape => fontSize(shape, field) === font) ? font : undefined)
+  }
   inputs.roundness.parentElement.hidden = type !== 'square'
   const roundness = first.roundness ?? 0
   showInput(inputs.roundness, figures.every(shape => (shape.roundness ?? 0) === roundness) ? roundness : undefined)
@@ -671,19 +700,20 @@ function applyProperty(input) {
   const name = input.name
   const value = input.valueAsNumber
   const figures = selected.filter(shape => shape.type !== 'link')
-  if (name === 'title') {
-    for (const shape of figures) shape.title = input.value.trim()
+  if (name === 'title' || name === 'description') {
+    for (const shape of figures) shape[name] = input.value.trim()
   } else if (!Number.isFinite(value) || !input.validity.valid) {
     renderInspector()
     return
-  } else if (name === 'fontSize' || name === 'roundness') {
+  } else if (name.endsWith('FontSize') || name === 'roundness') {
     for (const shape of figures) shape[name] = value
   } else {
     const bounds = selectionBounds()
     if (name === 'x' || name === 'y') {
       const start = name === 'x' ? bounds.left : bounds.top
       const extent = name === 'x' ? bounds.width : bounds.height
-      const offset = value - start - (figures.length > 1 ? extent / 2 : 0)
+      const target = name === 'y' ? -value : value
+      const offset = target - start - (figures.length > 1 ? extent / 2 : 0)
       for (const shape of figures) shape[name] += offset
       updateMovedLinks()
     } else {
@@ -709,7 +739,8 @@ properties.onpointerdown = event => {
   const bounds = selectionBounds()
   const extent = input === inputs.height ? bounds.height :
     input === inputs.width || input === inputs.size ? bounds.width : null
-  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0])
+  const field = input === inputs.descriptionFontSize ? 'description' : 'title'
+  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0], field)
   adjustment = {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
@@ -795,6 +826,7 @@ properties.onlostpointercapture = event => {
 properties.onkeydown = event => {
   event.stopPropagation()
   if (event.isComposing) return
+  if (event.target === inputs.description && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) return
   if (event.key === 'Escape') renderInspector()
   if (event.key === 'Enter' || event.key === 'Escape') event.target.blur()
 }
@@ -819,7 +851,16 @@ function render() {
     element.className = 'shape ' + shape.type
     element.style.width = element.style.height = shape.size + 'px'
     if (shape.roundness) element.style.borderRadius = shape.roundness / 2 + '%'
-    if (shape.title) {
+    if (shape.variant === 'note') {
+      element.classList.add('note')
+      for (const field of ['title', 'description']) {
+        const label = document.createElement('span')
+        label.style.fontSize = fontSize(shape, field) + 'px'
+        label.textContent = shape[field] || ''
+        element.append(label)
+      }
+      element.title = [shape.title, shape.description].filter(Boolean).join('\n')
+    } else if (shape.title) {
       const label = document.createElement('span')
       label.textContent = element.title = shape.title
       label.style.fontSize = fontSize(shape) + 'px'
@@ -864,8 +905,15 @@ function render() {
   }
 }
 
+function updateCoordinates() {
+  const x = Math.round((cursor.x - view.x) / view.scale)
+  const y = Math.round((view.y - cursor.y) / view.scale)
+  coordinates.textContent = `X ${x}  Y ${y}`
+}
+
 function movePreview(event) {
   cursor = { x: event.clientX, y: event.clientY }
+  updateCoordinates()
   if (preview) position(preview, cursor.x, cursor.y)
 }
 
@@ -882,6 +930,7 @@ for (const type of ['circle', 'square']) {
     activateMode('move')
     preview = document.createElement('div')
     preview.className = 'shape preview ' + type
+    if (type === 'square' && squareButton.dataset.variant === 'note') preview.classList.add('note')
     const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
     preview.style.width = preview.style.height = size + 'px'
     position(preview, cursor.x, cursor.y)
@@ -899,6 +948,7 @@ board.addEventListener('pointerdown', event => {
   const x = (event.clientX - view.x) / view.scale - size / 2
   const y = (event.clientY - view.y) / view.scale - size / 2
   selected = [{ type, size, x, y }]
+  if (preview.classList.contains('note')) selected[0].variant = 'note'
   shapes.push(...selected)
   lastClick = null
   activateMode('move')
@@ -929,7 +979,8 @@ function openMenu(event, shape) {
 
 board.oncontextmenu = event => openMenu(event, null)
 document.addEventListener('pointerdown', event => {
-  if (!linkVariants.contains(event.target)) closeVariants()
+  if (!properties.contains(event.target)) commitInspector()
+  if (!event.target.closest('menu[id$=Variants]')) closeVariants()
   if (!menu.contains(event.target)) menu.hidden = true
 }, true)
 window.addEventListener('blur', () => {
@@ -937,26 +988,33 @@ window.addEventListener('blur', () => {
   menu.hidden = true
 })
 
-function editTitle() {
+function editText(event) {
   menu.hidden = true
   const [shape] = selected
-  const input = document.createElement('input')
+  const note = shape.variant === 'note'
+  const top = view.y + shape.y * view.scale
+  const description = note && event.clientY > top + shape.size * view.scale * 0.3
+  const field = description ? 'description' : 'title'
+  const input = document.createElement(description ? 'textarea' : 'input')
   input.id = 'titleInput'
-  input.setAttribute('aria-label', 'Shape title')
-  input.value = shape.title || ''
+  input.setAttribute('aria-label', 'Shape ' + field)
+  input.value = shape[field] || ''
   input.style.width = Math.max(100 / view.scale, shape.size * 0.85) + 'px'
-  input.style.fontSize = fontSize(shape) + 'px'
-  position(input, shape.x + shape.size / 2, shape.y + shape.size / 2)
+  input.style.fontSize = fontSize(shape, field) + 'px'
+  const center = note ? (description ? 0.65 : 0.15) : 0.5
+  if (description) input.style.height = Math.max(50 / view.scale, shape.size * 0.6) + 'px'
+  position(input, shape.x + shape.size / 2, shape.y + shape.size * center)
   input.onpointerdown = event => event.stopPropagation()
   input.oncontextmenu = event => event.stopPropagation()
   input.onkeydown = event => {
     event.stopPropagation()
     if (event.isComposing) return
-    if (event.key === 'Escape') input.value = shape.title || ''
+    if (description && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) return
+    if (event.key === 'Escape') input.value = shape[field] || ''
     if (event.key === 'Enter' || event.key === 'Escape') input.blur()
   }
   input.onblur = () => {
-    shape.title = input.value.trim()
+    shape[field] = input.value.trim()
     render()
     save()
   }
@@ -1006,6 +1064,7 @@ remove.onclick = () => {
   shapes = shapes.filter(shape => !selected.includes(shape) &&
     (shape.type !== 'link' || !ids.has(shape.from.id) && !ids.has(shape.to.id)))
   selected = []
+  if (!shapes.length) centerOrigin()
   render()
   save()
 }
@@ -1194,7 +1253,7 @@ board.onpointerup = event => {
   // Pointer capture and rendering replace the original click target.
   if (lastClick?.shape === selected[0] && event.timeStamp - lastClick.time < 500) {
     lastClick = null
-    editTitle()
+    editText(event)
   } else {
     lastClick = { shape: selected[0], time: event.timeStamp }
   }
@@ -1247,7 +1306,7 @@ document.onkeydown = event => {
     if (!event.repeat) document.getElementById(toolShortcuts[code]).click()
   }
   else if (key === 'Escape') {
-    if (!linkVariants.hidden) {
+    if ([...variantMenus].some(options => !options.hidden)) {
       closeVariants()
       return
     }
@@ -1270,13 +1329,18 @@ document.onkeydown = event => {
 
 
 let savedTools
+updateCoordinates()
 try {
-  savedTools = JSON.parse(sessionStorage.getItem(toolKey))
+  savedTools = JSON.parse(sessionStorage.getItem(toolKey) ?? sessionStorage.getItem('tool:' + legacyKey))
 } catch {
   // Use the default tools if session storage is unavailable or invalid.
 }
-for (const option of variants) {
-  if (option.dataset.variant === savedTools?.variant) setLinkVariant(option)
+for (const button of [squareButton, linkButton]) {
+  const variant = button === squareButton ? savedTools?.squareVariant : savedTools?.variant
+  const options = document.querySelector('#' + button.id + 'Variants')
+  for (const option of options.children) {
+    if (option.dataset.variant === variant) setVariant(button, option)
+  }
 }
 const tool = savedTools?.tool
 if (tool === 'circle' || tool === 'square') {

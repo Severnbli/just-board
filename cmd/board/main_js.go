@@ -2,7 +2,7 @@ package main
 
 import (
 	"syscall/js"
-	"whiteboard/internal/board"
+	"just-board/internal/board"
 )
 
 func number(v js.Value, key string) float64 { return v.Get(key).Float() }
