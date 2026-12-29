@@ -772,19 +772,15 @@ properties.onpointerdown = event => {
 }
 
 function updateAdjustment(event) {
-  const locked = document.pointerLockElement === adjustment.input
-  let delta = locked ? event.movementX : event.clientX - adjustment.x
-  // Embedded boards can disallow pointer lock.
-  if (!locked && !delta && (event.clientX <= 1 || event.clientX >= innerWidth - 2)) {
-    delta = adjustment.y - event.clientY || (event.buttons === 1 ? event.movementX : 0)
+  let delta = event.clientX - adjustment.x
+  // Continue vertically when the pointer reaches either horizontal edge.
+  if (!delta && (event.clientX <= 1 || event.clientX >= innerWidth - 2)) {
+    delta = adjustment.y - event.clientY
   }
   if (!adjustment.moved) {
     if (Math.abs(delta) < 3) return
     adjustment.moved = true
     document.body.classList.add('adjusting')
-    if (event.type === 'pointermove' && event.pointerType === 'mouse') {
-      adjustment.input.requestPointerLock?.()?.catch(() => {})
-    }
   }
   if (!delta) return
   adjustment.x = event.clientX
@@ -809,7 +805,7 @@ properties.onpointermove = event => {
 
 document.addEventListener('mouseup', event => {
   if (adjustment && event.button === 0) {
-    if (document.pointerLockElement !== adjustment.input) updateAdjustment(event)
+    updateAdjustment(event)
     finishAdjustment(false)
   }
 })
@@ -817,7 +813,6 @@ document.addEventListener('mouseup', event => {
 function finishAdjustment(cancel) {
   const { input, id, originals, moved } = adjustment
   adjustment = null
-  if (document.pointerLockElement === input) document.exitPointerLock()
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
@@ -836,18 +831,12 @@ function finishAdjustment(cancel) {
 
 properties.onpointerup = event => {
   if (adjustment?.id !== event.pointerId) return
-  if (document.pointerLockElement !== adjustment.input) updateAdjustment(event)
+  updateAdjustment(event)
   finishAdjustment(false)
 }
 properties.onlostpointercapture = event => {
-  if (adjustment?.id === event.pointerId && document.pointerLockElement !== adjustment.input) {
-    finishAdjustment(true)
-  }
+  if (adjustment?.id === event.pointerId) finishAdjustment(true)
 }
-document.addEventListener('pointerlockchange', () => {
-  if (adjustment?.locked && !document.pointerLockElement) finishAdjustment(true)
-  else if (adjustment) adjustment.locked = document.pointerLockElement === adjustment.input
-})
 
 properties.onkeydown = event => {
   event.stopPropagation()
