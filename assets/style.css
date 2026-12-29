@@ -127,7 +127,7 @@
     stroke: #51667f;
     stroke-width: 3;
   }
-  .connector path { pointer-events: stroke; cursor: pointer }
+  .connector path { pointer-events: stroke; cursor: move }
   .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
   main.linking .shape { cursor: crosshair }
   #linkTools {

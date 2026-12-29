@@ -806,6 +806,18 @@ remove.onclick = () => {
   save()
 }
 
+function moveEndpoint(point, dx, dy) {
+  const anchor = resolvePoint(point)
+  const x = anchor.x + dx
+  const y = anchor.y + dy
+  if (!point.id) return { x, y }
+  const shape = shapes.find(item => item.id === point.id)
+  const u = (x - shape.x) / shape.size
+  const v = (y - shape.y) / shape.size
+  if (u === 0.5 && v === 0.5) return point
+  return borderPoint(shape, u, v)
+}
+
 function start(event, shape, resize) {
   event.stopPropagation()
   if (drag || ![0, 1].includes(event.button)) return
@@ -919,9 +931,19 @@ board.onpointermove = event => {
     resizeSelection(drag.resize, drag.positions, scale)
   } else {
     selected.forEach((shape, index) => {
-      if (shape.type === 'link') return
-      shape.x = drag.positions[index].x + dx / view.scale
-      shape.y = drag.positions[index].y + dy / view.scale
+      const initial = drag.positions[index]
+      if (shape.type === 'link') {
+        const from = moveEndpoint(initial.from, dx / view.scale, dy / view.scale)
+        const to = moveEndpoint(initial.to, dx / view.scale, dy / view.scale)
+        const a = resolvePoint(from)
+        const b = resolvePoint(to)
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
+        shape.from = from
+        shape.to = to
+        return
+      }
+      shape.x = initial.x + dx / view.scale
+      shape.y = initial.y + dy / view.scale
     })
   }
   render()
@@ -933,7 +955,7 @@ board.onpointerup = event => {
     board.onpointermove(event)
     return
   }
-  if (drag.selecting) board.onpointermove(event)
+  if (drag.selecting || (drag.initialShape?.type === 'link' && !drag.hold)) board.onpointermove(event)
   if (drag.initialShape?.type === 'link' || drag.previousMode || drag.box || distance > 4 || !selected.length) {
     lastClick = null
     return
