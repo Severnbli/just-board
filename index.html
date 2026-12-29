@@ -732,37 +732,24 @@ properties.onpointerdown = event => {
   }
 }
 
-function adjustValue(event, distance) {
-  const { input, originals } = adjustment
-  const step = event.ctrlKey ? 0.01 : event.shiftKey ? 0.1 : 1
-  adjustment.value = Math.max(adjustment.minimum, rounded(adjustment.value + distance * step))
-  selected.forEach((shape, index) => Object.assign(shape, originals[index]))
-  input.value = adjustment.value
-  applyProperty(input)
-}
-
 properties.onpointermove = event => {
-  if (adjustment?.id !== event.pointerId || event.buttons !== 1 || document.pointerLockElement) return
+  if (adjustment?.id !== event.pointerId || event.buttons !== 1) return
   const distance = event.clientX - adjustment.x
+  // At the window edge the cursor can stop while the mouse keeps moving.
+  const delta = distance || (event.pointerType === 'mouse' ? event.movementX : 0)
   if (!adjustment.moved) {
-    if (Math.abs(distance) < 3) return
+    if (Math.abs(delta) < 3) return
     adjustment.moved = true
     document.body.classList.add('adjusting')
   }
   adjustment.x = event.clientX
-  adjustValue(event, distance)
-  if (event.pointerType === 'mouse' && !adjustment.lockRequested &&
-      (event.clientX <= 1 || event.clientX >= innerWidth - 2)) {
-    adjustment.lockRequested = true
-    adjustment.input.requestPointerLock?.()?.catch(() => {})
-  }
+  const { input, originals } = adjustment
+  const step = event.ctrlKey ? 0.01 : event.shiftKey ? 0.1 : 1
+  adjustment.value = Math.max(adjustment.minimum, rounded(adjustment.value + delta * step))
+  selected.forEach((shape, index) => Object.assign(shape, originals[index]))
+  input.value = adjustment.value
+  applyProperty(input)
 }
-
-document.addEventListener('mousemove', event => {
-  if (adjustment && document.pointerLockElement === adjustment.input && event.buttons === 1 && event.movementX) {
-    adjustValue(event, event.movementX)
-  }
-})
 
 document.addEventListener('mouseup', event => {
   if (adjustment && event.button === 0) finishAdjustment(false)
@@ -771,7 +758,6 @@ document.addEventListener('mouseup', event => {
 function finishAdjustment(cancel) {
   const { input, id, originals, moved } = adjustment
   adjustment = null
-  if (document.pointerLockElement === input) document.exitPointerLock()
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
@@ -792,13 +778,8 @@ properties.onpointerup = event => {
   if (adjustment?.id === event.pointerId) finishAdjustment(false)
 }
 properties.onlostpointercapture = event => {
-  if (adjustment?.id === event.pointerId && document.pointerLockElement !== adjustment.input) finishAdjustment(true)
+  if (adjustment?.id === event.pointerId) finishAdjustment(true)
 }
-
-document.addEventListener('pointerlockchange', () => {
-  if (adjustment?.lockRequested && !document.pointerLockElement) finishAdjustment(true)
-  if (!adjustment && properties.contains(document.pointerLockElement)) document.exitPointerLock()
-})
 
 properties.onkeydown = event => {
   event.stopPropagation()
