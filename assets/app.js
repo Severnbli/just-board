@@ -276,7 +276,6 @@ function renderLinks() {
     const strokeEnd = concealedEnd(link.to, to)
     const [a, b] = controls(link, from, to)
     path.setAttribute('fill', 'none')
-    path.setAttribute('stroke-linejoin', 'round')
     path.setAttribute('d', `M${strokeStart.x} ${strokeStart.y} L${from.x} ${from.y} ` +
       `C${a.x} ${a.y} ${b.x} ${b.y} ${to.x} ${to.y} L${strokeEnd.x} ${strokeEnd.y}`)
     const hit = path.cloneNode()
