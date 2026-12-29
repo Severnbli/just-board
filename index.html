@@ -256,14 +256,14 @@ zoomIn.onclick = () => stepZoom(1)
 zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
 
 const modes = document.querySelectorAll('nav [aria-pressed]')
-for (const button of modes) {
-  button.onclick = () => {
-    board.classList.toggle('pan', button.id === 'pan')
-    board.classList.toggle('select', button.id === 'select')
-    for (const mode of modes) mode.setAttribute('aria-pressed', mode === button)
-    render()
-  }
+function activateMode(id) {
+  board.classList.toggle('pan', id === 'pan')
+  board.classList.toggle('select', id === 'select')
+  for (const mode of modes) mode.setAttribute('aria-pressed', mode.id === id)
+  render()
 }
+
+for (const button of modes) button.onclick = () => activateMode(button.id)
 
 function render() {
   scene.replaceChildren()
@@ -330,7 +330,7 @@ function openMenu(event, shape) {
 board.oncontextmenu = event => openMenu(event, null)
 document.addEventListener('pointerdown', event => {
   if (!menu.contains(event.target)) menu.hidden = true
-})
+}, true)
 window.addEventListener('blur', () => { menu.hidden = true })
 
 setTitle.onclick = () => {
@@ -363,6 +363,7 @@ setTitle.onclick = () => {
 
 copy.onclick = () => {
   clipboard = selected.map(shape => ({ ...shape }))
+  paste.disabled = false
   menu.hidden = true
 }
 paste.onclick = () => {
@@ -394,14 +395,21 @@ function start(event, shape, resize) {
   if (pan || resize || !shape) lastClick = null
   const selecting = !pan && board.classList.contains('select')
   if (!pan && (selecting || !selected.includes(shape))) selected = shape ? [shape] : []
-  if (!pan && !shape && !selecting) {
-    render()
-    return
-  }
   board.classList.toggle('panning', pan)
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
     initial: pan ? {...view} : {...shape}, positions: selected.map(item => ({...item})),
     initialShape: shape, selecting, resize, pan }
+  if (event.pointerType === 'mouse' && event.button === 0 && !selecting && !resize) {
+    drag.hold = setTimeout(() => {
+      drag.previousMode = pan ? 'pan' : 'move'
+      drag.pan = false
+      drag.selecting = true
+      lastClick = null
+      board.classList.remove('panning')
+      selected = shape ? [shape] : []
+      activateMode('select')
+    }, 350)
+  }
   board.setPointerCapture(event.pointerId)
   render()
 }
@@ -414,6 +422,11 @@ board.onpointermove = event => {
   if (drag?.id !== event.pointerId) return
   const dx = event.clientX - drag.x
   const dy = event.clientY - drag.y
+  if (drag.hold && !drag.selecting) {
+    if (Math.hypot(dx, dy) <= 4) return
+    clearTimeout(drag.hold)
+    drag.hold = null
+  }
   const { x, y, size } = drag.initial
   if (drag.pan) {
     view.x = x + dx
@@ -442,6 +455,7 @@ board.onpointermove = event => {
     board.append(drag.box)
     return
   }
+  if (!drag.initialShape) return
   if (drag.resize) {
     selected[0].size = Math.max(24, size + (dx + dy) / (2 * view.scale))
   } else {
@@ -456,7 +470,7 @@ board.onpointerup = event => {
   if (drag?.id !== event.pointerId || drag.pan || drag.resize) return
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
   if (drag.selecting) board.onpointermove(event)
-  if (drag.box || distance > 4 || !selected.length) {
+  if (drag.previousMode || drag.box || distance > 4 || !selected.length) {
     lastClick = null
     return
   }
@@ -472,7 +486,9 @@ board.onpointerup = event => {
 }
 board.onlostpointercapture = event => {
   if (drag?.id === event.pointerId) {
+    clearTimeout(drag.hold)
     drag.box?.remove()
+    if (drag.previousMode) activateMode(drag.previousMode)
     if (!drag.pan && !drag.selecting) save()
     board.classList.remove('panning')
     drag = null
