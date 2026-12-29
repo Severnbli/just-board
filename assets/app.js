@@ -327,7 +327,7 @@ function positionLinkTools() {
 
 // A cubic stays outside a convex figure when all four points lie on
 // the outward side of a supporting line through the attached endpoint.
-function bendLimit(endpoint, anchor, other, near, far) {
+function bendLimit(endpoint, anchor, other, near, far, side) {
   if (!endpoint.id) return Infinity
   const shape = shapes.find(item => item.id === endpoint.id)
   const nx = anchor.x - shape.x - shape.size / 2
@@ -343,34 +343,44 @@ function bendLimit(endpoint, anchor, other, near, far) {
     sideways = horizontal ? -dy * nx : dx * ny
   }
   if (forward <= 0) return 0
-  // Both handles use the same local sign, since their axes point toward each other.
-  const limit = sideways * near.y < 0 ? near.x : 1 - far.x
-  return forward * limit / Math.abs(sideways)
+  // Measure the chord from the outward normal, turning toward the handle.
+  // A 60° limit from the normal leaves at least 30° from the surface.
+  const angle = Math.atan2(-side * sideways, forward)
+  const room = Math.PI / 3 - angle
+  if (room <= 0 || angle < -Math.PI / 3) return 0
+  const tangentLimit = room >= Math.PI / 2 ? Infinity : near.x * Math.tan(room)
+  const farLimit = side * sideways > 0 ? forward * (1 - far.x) / Math.abs(sideways) : Infinity
+  return Math.min(tangentLimit, farLimit)
+}
+
+function randomBend() {
+  const control = () => ({ x: 0.2 + Math.random() * 0.25, y: 0.12 + Math.random() * 0.28 })
+  return { start: control(), end: control(), side: Math.random() < 0.5 ? -1 : 1 }
+}
+
+function applyBend(link, bend) {
+  const { start, end, side } = bend
+  const from = resolvePoint(link.from)
+  const to = resolvePoint(link.to)
+  // Reversing the local axes at the far end puts the handles on opposite sides.
+  for (const sign of [side, -side]) {
+    const limit = Math.min(
+      bendLimit(link.from, from, to, start, end, sign),
+      bendLimit(link.to, to, from, end, start, sign)
+    )
+    if (limit < 0.05) continue
+    link.startControl = { x: start.x, y: sign * Math.min(start.y, limit) }
+    link.endControl = { x: end.x, y: sign * Math.min(end.y, limit) }
+    return true
+  }
+  return false
 }
 
 function randomizeCurve(link) {
-  const side = Math.random() < 0.5 ? -1 : 1
-  const randomControl = () => ({
-    x: 0.2 + Math.random() * 0.25,
-    y: side * (0.12 + Math.random() * 0.28)
-  })
-  const start = randomControl()
-  const end = randomControl()
-  const from = resolvePoint(link.from)
-  const to = resolvePoint(link.to)
-  const limit = Math.min(
-    bendLimit(link.from, from, to, start, end),
-    bendLimit(link.to, to, from, end, start)
-  )
-  if (limit < 0.05) {
-    // An attachment facing away from the other figure needs a new anchor.
-    nearestBorders(link.from, link.to)
-  } else {
-    start.y = side * Math.min(Math.abs(start.y), limit)
-    end.y = side * Math.min(Math.abs(end.y), limit)
-  }
-  link.startControl = start
-  link.endControl = end
+  const bend = randomBend()
+  if (applyBend(link, bend)) return
+  nearestBorders(link.from, link.to)
+  applyBend(link, bend)
 }
 
 function updateCurve(randomize) {
@@ -938,8 +948,11 @@ board.onpointermove = event => {
         const a = resolvePoint(from)
         const b = resolvePoint(to)
         if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
-        shape.from = from
-        shape.to = to
+        if (!drag.bend && Math.hypot(dx, dy) <= 4) return
+        // Keep one random sample throughout the drag, including pointer release.
+        drag.bend ||= randomBend()
+        const moved = { from, to }
+        if (applyBend(moved, drag.bend)) Object.assign(shape, moved)
         return
       }
       shape.x = initial.x + dx / view.scale
