@@ -170,8 +170,8 @@
     #zoom { min-width: 72px }
     nav button { gap: 4px }
   }
-  @media (max-width: 590px) {
-    nav button { padding: 9px }
+  @media (max-width: 610px) {
+    nav button { padding: 6px }
     nav button:not(#zoom) span {
       position: absolute;
       clip-path: inset(50%);
@@ -179,20 +179,22 @@
   }
   @media (max-width: 400px) {
     nav { gap: 1px; padding: 4px }
-    nav button { padding: 6px }
+    nav button { padding: 4px; gap: 2px }
+    #zoom { min-width: 52px }
+    .scale button { padding-inline: 4px }
   }
 </style>
 <main aria-label="Whiteboard"><div id="scene"></div></main>
 <nav aria-label="Whiteboard tools">
-  <button id="circle" title="Circle (1)" aria-keyshortcuts="1"><i></i><span>Circle</span></button>
-  <button id="square" title="Square (2)" aria-keyshortcuts="2"><i></i><span>Square</span></button>
+  <button id="circle" title="Circle (1)" aria-keyshortcuts="1"><i></i><span>Circle</span><kbd>1</kbd></button>
+  <button id="square" title="Square (2)" aria-keyshortcuts="2"><i></i><span>Square</span><kbd>2</kbd></button>
   <button id="link" title="Link (3)" aria-keyshortcuts="3" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="5" cy="17" r="3"/>
       <circle cx="19" cy="7" r="3"/>
       <path d="M7.5 15.2 16.5 8.8"/>
     </svg>
-    <span>Link</span>
+    <span>Link</span><kbd>3</kbd>
   </button>
   <button id="select" title="Select" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
