@@ -111,6 +111,16 @@
   }
   .square { background: #ffe2ac; border-color: #b77824 }
   .selected { outline: 2px solid #3658e4; outline-offset: 4px }
+  .connector {
+    position: absolute;
+    overflow: visible;
+    pointer-events: none;
+    stroke: #51667f;
+    stroke-width: 3;
+  }
+  .connector path { pointer-events: stroke; cursor: pointer }
+  .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
+  main.linking .shape { cursor: crosshair }
   .handle {
     position: absolute;
     width: 14px;
@@ -122,23 +132,35 @@
     cursor: nwse-resize;
   }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
-  @media (max-width: 660px) {
+  @media (max-width: 740px) {
     button { padding: 7px; font-size: 12px }
     #zoom { min-width: 72px }
     nav button { gap: 4px }
   }
-  @media (max-width: 520px) {
+  @media (max-width: 590px) {
     nav button { padding: 9px }
     nav button:not(#zoom) span {
       position: absolute;
       clip-path: inset(50%);
     }
   }
+  @media (max-width: 400px) {
+    nav { gap: 1px; padding: 4px }
+    nav button { padding: 6px }
+  }
 </style>
 <main aria-label="Whiteboard"><div id="scene"></div></main>
 <nav aria-label="Whiteboard tools">
   <button id="circle" title="Circle"><i></i><span>Circle</span></button>
   <button id="square" title="Square"><i></i><span>Square</span></button>
+  <button id="link" title="Link" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5" cy="17" r="3"/>
+      <circle cx="19" cy="7" r="3"/>
+      <path d="M7.5 15.2 16.5 8.8"/>
+    </svg>
+    <span>Link</span>
+  </button>
   <button id="select" title="Select" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path stroke-dasharray="3 3" d="M3 3H21V21H3Z"/>
@@ -207,6 +229,11 @@ try {
   status.textContent = 'Browser storage unavailable'
 }
 
+let nextId = 1
+for (const shape of shapes) {
+  if (shape.id) nextId = Math.max(nextId, shape.id + 1)
+}
+
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(shapes))
@@ -258,6 +285,8 @@ zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
 const modes = document.querySelectorAll('nav [aria-pressed]')
 function activateMode(id) {
   board.classList.toggle('pan', id === 'pan')
+  board.classList.toggle('linking', id === 'link')
+  if (id === 'link') selected = []
   board.classList.toggle('select', id === 'select')
   for (const mode of modes) mode.setAttribute('aria-pressed', mode.id === id)
   render()
@@ -265,9 +294,55 @@ function activateMode(id) {
 
 for (const button of modes) button.onclick = () => activateMode(button.id)
 
+function connect(shape) {
+  const [first] = selected
+  if (!shape || shape.type === 'link' || shape === first) {
+    selected = []
+  } else if (!first) {
+    selected = [shape]
+  } else {
+    first.id ||= nextId++
+    shape.id ||= nextId++
+    const link = { type: 'link', from: first.id, to: shape.id }
+    shapes.push(link)
+    selected = [link]
+    activateMode('move')
+    save()
+    return
+  }
+  render()
+}
+
+function renderLinks() {
+  const endpoints = new Map(shapes.map(shape => [shape.id, shape]))
+  for (const link of shapes) {
+    if (link.type !== 'link') continue
+    const from = endpoints.get(link.from)
+    const to = endpoints.get(link.to)
+    if (!from || !to) continue
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    line.classList.add('connector')
+    line.classList.toggle('selected', selected.includes(link))
+    line.setAttribute('width', 1)
+    line.setAttribute('height', 1)
+    const path = document.createElementNS(line.namespaceURI, 'path')
+    path.setAttribute('d', 'M' + (from.x + from.size / 2) + ' ' + (from.y + from.size / 2) +
+      'L' + (to.x + to.size / 2) + ' ' + (to.y + to.size / 2))
+    const hit = path.cloneNode()
+    hit.setAttribute('stroke', 'transparent')
+    hit.setAttribute('stroke-width', 14 / view.scale)
+    line.append(hit, path)
+    line.onpointerdown = event => start(event, link, false)
+    line.oncontextmenu = event => openMenu(event, link)
+    scene.append(line)
+  }
+}
+
 function render() {
   scene.replaceChildren()
+  renderLinks()
   for (const shape of shapes) {
+    if (shape.type === 'link') continue
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
     element.style.width = element.style.height = shape.size + 'px'
@@ -283,7 +358,7 @@ function render() {
     scene.append(element)
     if (selected.includes(shape)) {
       element.classList.add('selected')
-      if (selected.length > 1 || board.classList.contains('select')) continue
+      if (selected.length > 1 || board.classList.contains('select') || board.classList.contains('linking')) continue
       const handle = document.createElement('div')
       handle.className = 'handle'
       position(handle, shape.x + shape.size, shape.y + shape.size)
@@ -303,6 +378,7 @@ function place(type, size, x, y, title) {
 
 for (const type of ['circle', 'square']) {
   document.querySelector('#' + type).onclick = () => {
+    if (board.classList.contains('linking')) activateMode('move')
     const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
     const offset = shapes.length % 6 * 18
     place(type, size / view.scale,
@@ -319,8 +395,9 @@ function openMenu(event, shape) {
   if (!selected.includes(shape)) selected = shape ? [shape] : []
   render()
   menuPoint = { x: event.clientX, y: event.clientY }
-  setTitle.disabled = selected.length !== 1
-  copy.disabled = remove.disabled = !selected.length
+  setTitle.disabled = selected.length !== 1 || shape.type === 'link'
+  copy.disabled = !selected.some(item => item.type !== 'link')
+  remove.disabled = !selected.length
   paste.disabled = !clipboard
   menu.hidden = false
   position(menu, Math.min(menuPoint.x, innerWidth - menu.offsetWidth),
@@ -362,7 +439,11 @@ setTitle.onclick = () => {
 }
 
 copy.onclick = () => {
-  clipboard = selected.map(shape => ({ ...shape }))
+  const figures = selected.filter(shape => shape.type !== 'link')
+  if (!figures.length) return
+  const ids = new Set(figures.map(shape => shape.id))
+  const links = shapes.filter(shape => shape.type === 'link' && ids.has(shape.from) && ids.has(shape.to))
+  clipboard = [...figures, ...links].map(shape => ({ ...shape }))
   paste.disabled = false
   menu.hidden = true
 }
@@ -372,7 +453,13 @@ paste.onclick = () => {
     (menuPoint.x - view.x) / view.scale - first.size / 2 - first.x
   const dy = menu.hidden ? 24 / view.scale :
     (menuPoint.y - view.y) / view.scale - first.size / 2 - first.y
-  selected = clipboard.map(shape => ({ ...shape, x: shape.x + dx, y: shape.y + dy }))
+  const ids = new Map()
+  selected = clipboard.map(shape => {
+    if (shape.type === 'link') return { ...shape, from: ids.get(shape.from), to: ids.get(shape.to) }
+    const id = nextId++
+    ids.set(shape.id, id)
+    return { ...shape, id, x: shape.x + dx, y: shape.y + dy }
+  })
   shapes.push(...selected)
   copy.click()
   render()
@@ -380,7 +467,9 @@ paste.onclick = () => {
 }
 remove.onclick = () => {
   menu.hidden = true
-  shapes = shapes.filter(shape => !selected.includes(shape))
+  const ids = new Set(selected.map(shape => shape.id))
+  shapes = shapes.filter(shape => !selected.includes(shape) &&
+    (shape.type !== 'link' || !ids.has(shape.from) && !ids.has(shape.to)))
   selected = []
   render()
   save()
@@ -392,6 +481,10 @@ function start(event, shape, resize) {
   document.querySelector('#titleInput')?.blur()
   event.preventDefault()
   const pan = event.button === 1 || board.classList.contains('pan')
+  if (!pan && board.classList.contains('linking')) {
+    connect(shape)
+    return
+  }
   if (pan || resize || !shape) lastClick = null
   const selecting = !pan && board.classList.contains('select')
   if (!pan && (selecting || !selected.includes(shape))) selected = shape ? [shape] : []
@@ -441,6 +534,7 @@ board.onpointermove = event => {
     const right = left + Math.abs(dx)
     const bottom = top + Math.abs(dy)
     selected = shapes.filter(shape => {
+      if (shape.type === 'link') return false
       const x = view.x + shape.x * view.scale
       const y = view.y + shape.y * view.scale
       const size = shape.size * view.scale
@@ -460,6 +554,7 @@ board.onpointermove = event => {
     selected[0].size = Math.max(24, size + (dx + dy) / (2 * view.scale))
   } else {
     selected.forEach((shape, index) => {
+      if (shape.type === 'link') return
       shape.x = drag.positions[index].x + dx / view.scale
       shape.y = drag.positions[index].y + dy / view.scale
     })
@@ -470,7 +565,7 @@ board.onpointerup = event => {
   if (drag?.id !== event.pointerId || drag.pan || drag.resize) return
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
   if (drag.selecting) board.onpointermove(event)
-  if (drag.previousMode || drag.box || distance > 4 || !selected.length) {
+  if (drag.initialShape?.type === 'link' || drag.previousMode || drag.box || distance > 4 || !selected.length) {
     lastClick = null
     return
   }
@@ -498,7 +593,13 @@ document.onkeydown = event => {
   if (drag) return
   const shortcut = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
-  if (key === 'escape') menu.hidden = true
+  if (key === 'escape') {
+    menu.hidden = true
+    if (board.classList.contains('linking')) {
+      selected = []
+      activateMode('move')
+    }
+  }
   else if (selected.length && (key === 'delete' || key === 'backspace')) remove.click()
   else if (shortcut && key === 'c' && selected.length) copy.click()
   else if (shortcut && key === 'v' && clipboard) {
