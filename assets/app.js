@@ -160,12 +160,16 @@ function animateFocus(target) {
   focusFrame = requestAnimationFrame(frame)
 }
 
-function scaleAt(scale, x, y) {
-  cancelAnimationFrame(focusFrame)
+function scaleAt(scale, x, y, animate = false) {
   const ratio = scale / view.scale
-  view.x = x - (x - view.x) * ratio
-  view.y = y - (y - view.y) * ratio
-  view.scale = scale
+  const target = {
+    x: x - (x - view.x) * ratio,
+    y: y - (y - view.y) * ratio,
+    scale
+  }
+  if (animate) return animateFocus(target)
+  cancelAnimationFrame(focusFrame)
+  Object.assign(view, target)
   updateView()
 }
 
@@ -218,7 +222,7 @@ board.addEventListener('wheel', event => {
 }, { passive: false })
 zoomOut.onclick = () => stepZoom(-1)
 zoomIn.onclick = () => stepZoom(1)
-zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
+zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2, true)
 
 const modes = document.querySelectorAll('nav [aria-pressed]')
 function showMode(id) {
