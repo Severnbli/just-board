@@ -75,6 +75,19 @@
     background: #c9e6ff;
     border: 2px solid #3676bf;
     cursor: move;
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+  .shape span {
+    width: 68%;
+    max-height: 68%;
+    overflow-wrap: anywhere;
+    overflow: hidden;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
   }
   .square { background: #ffe2ac; border-color: #b77824 }
   .selected { outline: 2px solid #3658e4; outline-offset: 4px }
@@ -135,6 +148,7 @@
   </div>
 </nav>
 <menu hidden aria-label="Shape actions">
+  <button id="setTitle">Set title</button>
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
   <button id="paste">Paste <kbd>Ctrl+V</kbd></button>
   <button id="remove">Delete <kbd>Del</kbd></button>
@@ -147,6 +161,7 @@ const zoom = document.querySelector('#zoom')
 const zoomOut = document.querySelector('#out')
 const zoomIn = document.querySelector('#in')
 const view = { x: 0, y: 0, scale: 1 }
+const setTitle = document.querySelector('#setTitle')
 const copy = document.querySelector('#copy')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu')
@@ -227,6 +242,12 @@ function render() {
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
     element.style.width = element.style.height = shape.size + 'px'
+    if (shape.title) {
+      const label = document.createElement('span')
+      label.textContent = element.title = shape.title
+      label.style.fontSize = Math.min(16, shape.size / 6) + 'px'
+      element.append(label)
+    }
     position(element, shape.x, shape.y)
     element.onpointerdown = event => start(event, shape, false)
     element.oncontextmenu = event => openMenu(event, shape)
@@ -243,8 +264,8 @@ function render() {
   }
 }
 
-function place(type, size, x, y) {
-  selected = { type, size, x, y }
+function place(type, size, x, y, title) {
+  selected = { type, size, x, y, title }
   shapes.push(selected)
   render()
   save()
@@ -267,7 +288,7 @@ function openMenu(event, shape) {
   selected = shape
   render()
   menuPoint = { x: event.clientX, y: event.clientY }
-  copy.disabled = remove.disabled = !selected
+  setTitle.disabled = copy.disabled = remove.disabled = !selected
   paste.disabled = !clipboard
   menu.hidden = false
   position(menu, Math.min(menuPoint.x, innerWidth - menu.offsetWidth),
@@ -280,15 +301,24 @@ document.addEventListener('pointerdown', event => {
 })
 window.addEventListener('blur', () => { menu.hidden = true })
 
+setTitle.onclick = () => {
+  menu.hidden = true
+  const title = prompt('Shape title', selected.title || '')
+  if (title === null) return
+  selected.title = title.trim()
+  render()
+  save()
+}
+
 copy.onclick = () => {
   clipboard = { ...selected }
   menu.hidden = true
 }
 paste.onclick = () => {
-  const { type, size, x, y } = clipboard
-  if (menu.hidden) place(type, size, x + 24 / view.scale, y + 24 / view.scale)
+  const { type, size, x, y, title } = clipboard
+  if (menu.hidden) place(type, size, x + 24 / view.scale, y + 24 / view.scale, title)
   else place(type, size, (menuPoint.x - view.x) / view.scale - size / 2,
-    (menuPoint.y - view.y) / view.scale - size / 2)
+    (menuPoint.y - view.y) / view.scale - size / 2, title)
   clipboard = { ...selected }
   menu.hidden = true
 }
