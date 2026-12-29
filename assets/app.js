@@ -6,6 +6,7 @@ go.run(instance)
 
 const board = document.querySelector('main')
 const scene = document.querySelector('#scene')
+const linkTools = document.querySelector('#linkTools')
 const zoom = document.querySelector('#zoom')
 const zoomOut = document.querySelector('#out')
 const zoomIn = document.querySelector('#in')
@@ -47,7 +48,15 @@ for (const shape of shapes) {
 }
 
 for (const link of shapes) {
-  if (link.type === 'link') faceEachOther(link.from, link.to)
+  if (link.type !== 'link') continue
+  faceEachOther(link.from, link.to)
+  if (link.relativeControls) continue
+  const from = resolvePoint(link.from)
+  const to = resolvePoint(link.to)
+  const points = controls(link, from, to)
+  link.startControl = relativeControl(from, to, points[0])
+  link.endControl = relativeControl(to, from, points[1])
+  link.relativeControls = true
 }
 
 boardCore.record(JSON.stringify(shapes))
@@ -87,6 +96,7 @@ function position(element, x, y) {
 }
 
 function updateView() {
+  positionLinkTools()
   scene.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
   const spacing = 20 * view.scale
@@ -211,13 +221,7 @@ function connect(event) {
   const first = resolvePoint(pendingPoint)
   const second = resolvePoint(point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
-  const dx = (second.x - first.x) / 3
-  const dy = (second.y - first.y) / 3
-  const link = {
-    type: 'link', from: pendingPoint, to: point,
-    startControl: { x: dx, y: dy },
-    endControl: { x: -dx, y: -dy }
-  }
+  const link = { type: 'link', from: pendingPoint, to: point, relativeControls: true }
   shapes.push(link)
   selected = [link]
   activateMode('move')
@@ -252,7 +256,34 @@ function renderLinks() {
   }
 }
 
+// Express each handle along and perpendicular to the line from its anchor.
+function relativeControl(anchor, other, point) {
+  const dx = other.x - anchor.x
+  const dy = other.y - anchor.y
+  const lengthSquared = dx * dx + dy * dy
+  if (!lengthSquared) return { x: 1 / 3, y: 0 }
+  const x = point.x - anchor.x
+  const y = point.y - anchor.y
+  return {
+    x: (x * dx + y * dy) / lengthSquared,
+    y: (y * dx - x * dy) / lengthSquared
+  }
+}
+
+function controlPoint(anchor, other, control = { x: 1 / 3, y: 0 }) {
+  const dx = other.x - anchor.x
+  const dy = other.y - anchor.y
+  return {
+    x: anchor.x + dx * control.x - dy * control.y,
+    y: anchor.y + dy * control.x + dx * control.y
+  }
+}
+
 function controls(link, from, to) {
+  if (link.relativeControls) {
+    return [controlPoint(from, to, link.startControl), controlPoint(to, from, link.endControl)]
+  }
+  // Older boards stored offsets in pixels, with an implicit bend when absent.
   const distance = Math.hypot(to.x - from.x, to.y - from.y)
   const curvature = Math.min(1 / 3, 120 / Math.max(1, distance))
   const offset = { x: (from.y - to.y) * curvature, y: (to.x - from.x) * curvature }
@@ -261,6 +292,43 @@ function controls(link, from, to) {
     return { x: point.x + delta.x, y: point.y + delta.y }
   })
 }
+
+function positionLinkTools() {
+  const [link] = selected
+  linkTools.hidden = selected.length !== 1 || link.type !== 'link'
+  if (linkTools.hidden) return
+
+  const from = resolvePoint(link.from)
+  const to = resolvePoint(link.to)
+  const [a, b] = controls(link, from, to)
+  // The cubic Bézier midpoint has weights 1, 3, 3, 1.
+  const x = (from.x + 3 * a.x + 3 * b.x + to.x) / 8
+  const y = (from.y + 3 * a.y + 3 * b.y + to.y) / 8
+  position(linkTools, view.x + x * view.scale, view.y + y * view.scale)
+}
+
+function randomControl() {
+  const side = Math.random() < 0.5 ? -1 : 1
+  return { x: 0.15 + Math.random() * 0.35, y: side * (0.15 + Math.random() * 0.4) }
+}
+
+function updateCurve(randomize) {
+  const [link] = selected
+  if (drag || preview || linkTools.hidden) return
+  if (randomize) {
+    link.startControl = randomControl()
+    link.endControl = randomControl()
+  } else {
+    delete link.startControl
+    delete link.endControl
+  }
+  render()
+  save()
+}
+
+linkTools.onpointerdown = event => event.stopPropagation()
+document.querySelector('#resetCurve').onclick = () => updateCurve(false)
+document.querySelector('#randomCurve').onclick = () => updateCurve(true)
 
 function endpoint(point, key, link) {
   const handle = document.createElement('div')
@@ -518,7 +586,8 @@ function render() {
     scene.append(handle)
   }
   if (pendingPoint) endpoint(pendingPoint, 'from')
-  if (selected.length === 1 && selected[0].type === 'link' && document.querySelector('#move').ariaPressed === 'true') {
+  positionLinkTools()
+  if (!linkTools.hidden && document.querySelector('#move').ariaPressed === 'true') {
     const [link] = selected
     const [a, b] = controls(link, resolvePoint(link.from), resolvePoint(link.to))
     endpoint(a, 'startControl', link)
@@ -716,11 +785,13 @@ board.onpointermove = event => {
   if (drag.link) {
     if (dx || dy) {
       if (drag.key.endsWith('Control')) {
-        const anchor = resolvePoint(drag.link[drag.key === 'startControl' ? 'from' : 'to'])
-        drag.link[drag.key] = {
-          x: (event.clientX - view.x) / view.scale - anchor.x,
-          y: (event.clientY - view.y) / view.scale - anchor.y
-        }
+        const start = drag.key === 'startControl'
+        const anchor = resolvePoint(drag.link[start ? 'from' : 'to'])
+        const other = resolvePoint(drag.link[start ? 'to' : 'from'])
+        drag.link[drag.key] = relativeControl(anchor, other, {
+          x: (event.clientX - view.x) / view.scale,
+          y: (event.clientY - view.y) / view.scale
+        })
         render()
         return
       }
@@ -828,7 +899,7 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape') finishAdjustment(true)
     return
   }
-  if (event.key === 'Tab' && !properties.contains(event.target)) event.preventDefault()
+  if (event.key === 'Tab' && !properties.contains(event.target) && linkTools.hidden) event.preventDefault()
 }, true)
 
 document.onkeydown = event => {

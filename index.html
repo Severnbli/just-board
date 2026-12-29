@@ -4,7 +4,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whiteboard</title>
 <link rel="stylesheet" href="./assets/style.css">
-<main aria-label="Whiteboard"><div id="scene"></div></main>
+<main aria-label="Whiteboard">
+  <div id="scene"></div>
+  <div id="linkTools" hidden>
+    <button id="resetCurve" title="Reset link curve" aria-label="Reset link curve">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>
+      </svg>
+    </button>
+    <button id="randomCurve" title="Randomize link curve" aria-label="Randomize link curve">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="4"/>
+        <path d="M8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1" stroke-width="3"/>
+      </svg>
+    </button>
+  </div>
+</main>
 <nav aria-label="Whiteboard tools">
   <button id="circle" title="Circle (1)" aria-keyshortcuts="1"><i></i><span>Circle</span><kbd>1</kbd></button>
   <button id="square" title="Square (2)" aria-keyshortcuts="2"><i></i><span>Square</span><kbd>2</kbd></button>

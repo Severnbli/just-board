@@ -55,7 +55,7 @@
   .toolsDivider { border-left: 1px solid #dfe4ea }
   .scale { display: flex; border-left: 1px solid #dfe4ea; padding-left: 4px }
   .scale button { padding-inline: 6px }
-  nav svg {
+  nav svg, #linkTools svg {
     width: 18px;
     height: 18px;
     fill: none;
@@ -129,6 +129,17 @@
   .connector path { pointer-events: stroke; cursor: pointer }
   .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
   main.linking .shape { cursor: crosshair }
+  #linkTools {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - 12px));
+    padding: 3px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px #20304020;
+  }
+  #linkTools:not([hidden]) { display: flex }
+  #linkTools button { padding: 7px; cursor: pointer }
   .endpoint {
     position: absolute;
     transform: translate(-50%, -50%);
