@@ -1,5 +1,5 @@
 const go = new Go()
-const response = await fetch('./assets/board.wasm')
+const response = await fetch('/assets/board.wasm')
 if (!response.ok) throw new Error('Could not load board engine')
 const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject)
 go.run(instance)

@@ -302,12 +302,21 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.invitation(w, r, u)
 		return
 	}
+	if path == "/drawings" || strings.HasPrefix(path, "/drawings/") {
+		a.drawings(w, r, u)
+		return
+	}
 	if r.Method != "GET" {
 		w.WriteHeader(405)
 		return
 	}
-	if path == "/drawings" {
-		r.URL.Path = "/"
+	if path == "/" {
+		http.Redirect(w, r, "/drawings", 303)
+		return
+	}
+	if !strings.HasPrefix(path, "/assets/") {
+		w.WriteHeader(404)
+		return
 	}
 	http.FileServer(http.FS(site)).ServeHTTP(w, r)
 }
