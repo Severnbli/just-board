@@ -207,13 +207,20 @@
   }
   aside input:focus { outline: 2px solid #3658e4 }
   aside .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+  aside header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #dfe4ea;
+  }
+  aside header span { color: #536477; font-size: 13px }
   aside dl {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 9px;
     margin: 12px 0 0;
-    padding-top: 12px;
-    border-top: 1px solid #dfe4ea;
     font-size: 13px;
   }
   aside dt { color: #536477 }
@@ -287,7 +294,7 @@
   </div>
 </nav>
 <aside aria-label="Inspector" hidden>
-  <strong>Inspector</strong>
+  <header><strong>Inspector</strong><span id="figureName"></span></header>
   <dl></dl>
   <div id="properties" hidden>
     <label>Title<input name="title" type="text"></label>
@@ -597,6 +604,7 @@ function selectionBounds() {
 
 const inspector = document.querySelector('aside')
 const fields = inspector.querySelector('dl')
+const figureName = document.querySelector('#figureName')
 
 const properties = document.querySelector('#properties')
 const inputs = Object.fromEntries([...properties.querySelectorAll('input')].map(input => [input.name, input]))
@@ -630,8 +638,9 @@ function renderInspector() {
   const group = selected.length > 1
   const link = first.type === 'link'
   properties.hidden = link
+  fields.hidden = !link
   if (link) {
-    showField('Type', 'Link')
+    figureName.textContent = 'Link'
     const from = resolvePoint(first.from)
     const to = resolvePoint(first.to)
     const points = [from, to, ...controls(first, from, to)]
@@ -642,7 +651,7 @@ function renderInspector() {
   }
   const figures = selected.filter(shape => shape.type !== 'link')
   const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
-  showField('Type', type[0].toUpperCase() + type.slice(1))
+  figureName.textContent = type[0].toUpperCase() + type.slice(1)
   const bounds = selectionBounds()
   document.querySelector('#singleSize').hidden = group
   document.querySelector('#groupSize').hidden = !group
