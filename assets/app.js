@@ -23,6 +23,7 @@ const menu = document.querySelector('menu')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
 const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
+const viewKey = 'view:' + key
 let shapes = []
 let selected = []
 let drag
@@ -32,6 +33,25 @@ let lastClick
 let preview
 let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 let placingWithRightButton = false
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem(viewKey))
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
+      Number.isFinite(saved.scale) && saved.scale >= 0.2 && saved.scale <= 4) {
+    Object.assign(view, saved)
+    updateView()
+  }
+} catch {
+  // Use the default view if session storage is unavailable or invalid.
+}
+
+window.addEventListener('pagehide', () => {
+  try {
+    sessionStorage.setItem(viewKey, JSON.stringify(view))
+  } catch {
+    // The view is optional when browser storage is unavailable.
+  }
+})
 
 try {
   shapes = JSON.parse(localStorage.getItem(key)) || []

@@ -50,7 +50,7 @@ Choose Link and click two figures to draw a straight link between the closest po
 
 ## View and focus
 
-Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading resets the view.
+Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading restores the board's zoom and position in the current tab.
 
 Use All (Z) or Selection (X) in the toolbar to fit the whole drawing or the selection. Press C to center the view on the cursor at the current zoom. Go to Cursor in the right-click menu centers the spot you right-clicked.
 
