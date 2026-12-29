@@ -42,7 +42,16 @@
   }
   button:hover:enabled { background: #edf2ff }
   button[aria-pressed="true"] { background: #e0e9ff; color: #234cc0 }
-  #zoom { min-width: 62px; justify-content: center; font-variant-numeric: tabular-nums }
+  #zoom { min-width: 86px; justify-content: center; font-variant-numeric: tabular-nums }
+  nav svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   button:disabled { opacity: .4; cursor: default }
   button i { width: 14px; height: 14px; border: 2px solid currentColor }
   #circle i, .circle { border-radius: 50% }
@@ -78,19 +87,42 @@
     cursor: nwse-resize;
   }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
-  @media (max-width: 420px) {
+  @media (max-width: 470px) {
     button { padding: 7px; font-size: 12px }
-    #zoom { min-width: 48px }
-    button i { display: none }
+    #zoom { min-width: 72px }
+    nav button { gap: 4px }
+  }
+  @media (max-width: 380px) {
+    nav button { padding: 9px }
+    nav button:not(#zoom) span {
+      position: absolute;
+      clip-path: inset(50%);
+    }
   }
 </style>
 <main aria-label="Whiteboard"><div id="scene"></div></main>
 <nav aria-label="Whiteboard tools">
-  <button id="move" aria-pressed="true">Move</button>
-  <button id="pan" aria-pressed="false">Pan</button>
-  <button id="circle"><i></i>Circle</button>
-  <button id="square"><i></i>Square</button>
-  <button id="zoom" title="Reset zoom to 100%">100%</button>
+  <button id="circle" title="Circle"><i></i><span>Circle</span></button>
+  <button id="square" title="Square"><i></i><span>Square</span></button>
+  <button id="move" title="Move" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 3 21 12 13 14 9 21Z"/>
+    </svg>
+    <span>Move</span>
+  </button>
+  <button id="pan" title="Pan" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 13V6a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v6-3a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-3q-3 0-5-3l-5-7a2 2 0 0 1 3-2Z"/>
+    </svg>
+    <span>Pan</span>
+  </button>
+  <button id="zoom" title="Reset zoom to 100%">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10" cy="10" r="7"/>
+      <path d="m15 15 6 6M7 10h6M10 7v6"/>
+    </svg>
+    <span>100%</span>
+  </button>
 </nav>
 <menu hidden aria-label="Shape actions">
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
@@ -139,7 +171,7 @@ function updateView() {
   scene.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
   document.body.style.backgroundSize = 20 * view.scale + 'px'
-  zoom.textContent = Math.round(view.scale * 100) + '%'
+  zoom.querySelector('span').textContent = Math.round(view.scale * 100) + '%'
 }
 
 function scaleAt(scale, x, y) {
