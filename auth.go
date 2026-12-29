@@ -212,7 +212,8 @@ func (a *app) session(r *http.Request) user {
 func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Native form submissions need the same-origin Origin header for validation.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	policy := "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'"
 	path := r.URL.Path
 	if path == "/login" {
