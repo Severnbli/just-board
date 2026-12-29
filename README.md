@@ -4,6 +4,19 @@ Draw shapes and connect them with lines.
 
 ## Deployment
 
+Production runs at [just-board.severnbli.dev](https://just-board.severnbli.dev/) using Docker Compose. Integrate changes on `dev` and release through a PR to `main`. Each push to `main` publishes `severnbli/just-board` with the commit SHA and `latest` tags.
+
+Publishing and deployment are separate steps. Before updating the VPS, compare its Compose file with the release version, including IPv6 support for SMTP. Back up the database, then run `docker compose pull just-board` and `docker compose up -d` in the production directory.
+
+To verify the deployment, run these commands there and compare the registry digest with `containerimage.digest` in the Build and push log of the corresponding [main workflow run](https://github.com/Severnbli/just-board/actions/workflows/docker.yml).
+
+```sh
+image=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q just-board)")
+docker image inspect --format '{{.RepoDigests}}' "$image"
+```
+
+### Server configuration
+
 Copy `.env.example` to `.env` and fill every setting. Keep this file private. Use a persistent random secret for `CODE_DIGEST_KEY`, the HTTPS origin without a trailing slash. Configure SMTP with authenticated STARTTLS or implicit TLS and a verified sender. Set up SPF, DKIM and DMARC and disable tracking.
 
 Run `docker compose up -d` with the supplied Compose file and matching image. The service listens on loopback port 8765 by default. Terminate HTTPS at the reverse proxy.
