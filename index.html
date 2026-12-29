@@ -12,6 +12,9 @@
     user-select: none;
   }
   main { position: fixed; inset: 0; touch-action: none; overflow: hidden }
+  #scene { transform-origin: 0 0 }
+  main.pan, main.pan * { cursor: grab }
+  main.panning, main.panning * { cursor: grabbing }
   nav {
     position: fixed;
     top: 12px;
@@ -38,6 +41,8 @@
     cursor: pointer;
   }
   button:hover:enabled { background: #edf2ff }
+  button[aria-pressed="true"] { background: #e0e9ff; color: #234cc0 }
+  #zoom { min-width: 62px; justify-content: center; font-variant-numeric: tabular-nums }
   button:disabled { opacity: .4; cursor: default }
   button i { width: 14px; height: 14px; border: 2px solid currentColor }
   #circle i, .circle { border-radius: 50% }
@@ -73,15 +78,19 @@
     cursor: nwse-resize;
   }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
-  @media (max-width: 380px) {
-    button { padding: 8px; font-size: 12px }
+  @media (max-width: 420px) {
+    button { padding: 7px; font-size: 12px }
+    #zoom { min-width: 48px }
     button i { display: none }
   }
 </style>
-<main aria-label="Whiteboard"></main>
-<nav aria-label="Shape tools">
+<main aria-label="Whiteboard"><div id="scene"></div></main>
+<nav aria-label="Whiteboard tools">
+  <button id="move" aria-pressed="true">Move</button>
+  <button id="pan" aria-pressed="false">Pan</button>
   <button id="circle"><i></i>Circle</button>
   <button id="square"><i></i>Square</button>
+  <button id="zoom" title="Reset zoom to 100%">100%</button>
 </nav>
 <menu hidden aria-label="Shape actions">
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
@@ -91,6 +100,9 @@
 <output></output>
 <script type="module">
 const board = document.querySelector('main')
+const scene = document.querySelector('#scene')
+const zoom = document.querySelector('#zoom')
+const view = { x: 0, y: 0, scale: 1 }
 const copy = document.querySelector('#copy')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu')
@@ -123,8 +135,41 @@ function position(element, x, y) {
   element.style.top = y + 'px'
 }
 
+function updateView() {
+  scene.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
+  document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
+  document.body.style.backgroundSize = 20 * view.scale + 'px'
+  zoom.textContent = Math.round(view.scale * 100) + '%'
+}
+
+function scaleAt(scale, x, y) {
+  const ratio = scale / view.scale
+  view.x = x - (x - view.x) * ratio
+  view.y = y - (y - view.y) * ratio
+  view.scale = scale
+  updateView()
+}
+
+board.addEventListener('wheel', event => {
+  if (!event.ctrlKey) return
+  event.preventDefault()
+  if (drag || !event.deltaY) return
+  menu.hidden = true
+  const percent = Math.round(view.scale * 100) - Math.sign(event.deltaY) * 10
+  scaleAt(Math.max(20, Math.min(400, percent)) / 100, event.clientX, event.clientY)
+}, { passive: false })
+zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
+
+for (const mode of ['move', 'pan']) {
+  document.querySelector('#' + mode).onclick = () => {
+    board.classList.toggle('pan', mode === 'pan')
+    document.querySelector('#move').setAttribute('aria-pressed', mode === 'move')
+    document.querySelector('#pan').setAttribute('aria-pressed', mode === 'pan')
+  }
+}
+
 function render() {
-  board.replaceChildren()
+  scene.replaceChildren()
   for (const shape of shapes) {
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
@@ -132,7 +177,7 @@ function render() {
     position(element, shape.x, shape.y)
     element.onpointerdown = event => start(event, shape, false)
     element.oncontextmenu = event => openMenu(event, shape)
-    board.append(element)
+    scene.append(element)
     if (shape === selected) {
       element.classList.add('selected')
       const handle = document.createElement('div')
@@ -140,17 +185,13 @@ function render() {
       position(handle, shape.x + shape.size, shape.y + shape.size)
       handle.onpointerdown = event => start(event, shape, true)
       handle.oncontextmenu = element.oncontextmenu
-      board.append(handle)
+      scene.append(handle)
     }
   }
 }
 
 function place(type, size, x, y) {
-  selected = {
-    type, size,
-    x: Math.max(0, Math.min(x, board.clientWidth - size - 10)),
-    y: Math.max(66, Math.min(y, board.clientHeight - size - 10))
-  }
+  selected = { type, size, x, y }
   shapes.push(selected)
   render()
   save()
@@ -160,8 +201,9 @@ for (const type of ['circle', 'square']) {
   document.querySelector('#' + type).onclick = () => {
     const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
     const offset = shapes.length % 6 * 18
-    place(type, size, (board.clientWidth - size) / 2 + offset,
-      (board.clientHeight - size + 60) / 2 + offset)
+    place(type, size / view.scale,
+      ((innerWidth - size) / 2 + offset - view.x) / view.scale,
+      ((innerHeight - size + 60) / 2 + offset - view.y) / view.scale)
   }
 }
 
@@ -191,8 +233,9 @@ copy.onclick = () => {
 }
 paste.onclick = () => {
   const { type, size, x, y } = clipboard
-  if (menu.hidden) place(type, size, x + 24, y + 24)
-  else place(type, size, menuPoint.x - size / 2, menuPoint.y - size / 2)
+  if (menu.hidden) place(type, size, x + 24 / view.scale, y + 24 / view.scale)
+  else place(type, size, (menuPoint.x - view.x) / view.scale - size / 2,
+    (menuPoint.y - view.y) / view.scale - size / 2)
   clipboard = { ...selected }
   menu.hidden = true
 }
@@ -206,37 +249,49 @@ remove.onclick = () => {
 
 function start(event, shape, resize) {
   event.stopPropagation()
-  if (drag || event.button !== 0) return
-  selected = shape
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, initial: {...shape}, resize }
+  if (drag || ![0, 1].includes(event.button)) return
+  event.preventDefault()
+  const pan = event.button === 1 || board.classList.contains('pan')
+  if (!pan) selected = shape
+  if (!pan && !shape) {
+    render()
+    return
+  }
+  board.classList.toggle('panning', pan)
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
+    initial: pan ? {...view} : {...shape}, resize, pan }
   board.setPointerCapture(event.pointerId)
   render()
 }
 
-board.onpointerdown = () => {
-  if (!drag) {
-    selected = null
-    render()
-  }
+board.onpointerdown = event => start(event, null, false)
+board.onauxclick = event => {
+  if (event.button === 1) event.preventDefault()
 }
 board.onpointermove = event => {
   if (drag?.id !== event.pointerId) return
   const dx = event.clientX - drag.x
   const dy = event.clientY - drag.y
   const { x, y, size } = drag.initial
+  if (drag.pan) {
+    view.x = x + dx
+    view.y = y + dy
+    updateView()
+    return
+  }
   if (drag.resize) {
-    const limit = Math.min(board.clientWidth - x, board.clientHeight - y) - 10
-    selected.size = Math.max(24, Math.min(limit, size + (dx + dy) / 2))
+    selected.size = Math.max(24, size + (dx + dy) / (2 * view.scale))
   } else {
-    selected.x = Math.max(0, Math.min(board.clientWidth - size - 10, x + dx))
-    selected.y = Math.max(66, Math.min(board.clientHeight - size - 10, y + dy))
+    selected.x = x + dx / view.scale
+    selected.y = y + dy / view.scale
   }
   render()
 }
 board.onlostpointercapture = event => {
   if (drag?.id === event.pointerId) {
+    if (!drag.pan) save()
+    board.classList.remove('panning')
     drag = null
-    save()
   }
 }
 document.onkeydown = event => {

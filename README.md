@@ -6,6 +6,8 @@ In Outline, type `/embed` and paste the board URL. The browser viewing the wiki 
 
 Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
+Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Ctrl+wheel zooms around the pointer from 20% to 400%. Click the percentage to reset zoom to 100%. Reloading resets the view.
+
 Use Ctrl+C to copy a selected shape, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click a shape for Copy, Paste and Delete, or right-click blank space to paste at the pointer.
 
 The board saves in browser local storage. Use a different `board` query value for each board. Storage depends on the browser profile, origin and embedding site. An embedded board may have separate storage from the standalone page. Changes stay on the device.
