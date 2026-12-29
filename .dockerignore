@@ -1,13 +1,9 @@
 *
 !go.mod
 !go.sum
-!*.go
 !cmd/
 !internal/
-!assets/
-!assets/*.js
-!assets/*.css
-assets/wasm_exec.js
-!index.html
+internal/web/assets/board.wasm
+internal/web/assets/wasm_exec.js
 !Makefile
 .env

@@ -1,5 +1,5 @@
-/assets/board.wasm
-/assets/wasm_exec.js
+/internal/web/assets/board.wasm
+/internal/web/assets/wasm_exec.js
 /just-board
 /.env
 /board.db*

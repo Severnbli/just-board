@@ -1,9 +1,9 @@
 .PHONY: build run local test
 
 build:
-	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o assets/board.wasm ./cmd/board
-	cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" assets/
-	CGO_ENABLED=0 go build -trimpath -o just-board .
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o internal/web/assets/board.wasm ./cmd/board
+	cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" internal/web/assets/
+	CGO_ENABLED=0 go build -trimpath -o just-board ./cmd/just-board
 
 run: build
 	./just-board

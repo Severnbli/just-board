@@ -2,6 +2,14 @@
 
 Draw shapes and connect them with lines.
 
+## Project layout
+
+- [cmd/just-board](cmd/just-board) contains the HTTP server, SQLite storage and server tests.
+- [cmd/board](cmd/board) exposes the [drawing engine](internal/board) to the browser through WebAssembly.
+- [internal/web](internal/web) embeds the editor and its assets. The server serves the same URLs in both modes and substitutes the browser storage adapter in local mode.
+
+Run `make build` to generate the WebAssembly files and build the server. On a fresh checkout, build before running Go tests so the embedded files exist.
+
 ## Local editor
 
 With Go 1.24 or newer and Make installed, run `make local` and open [the local editor](http://127.0.0.1:8766/). It rebuilds the editor and serves it on loopback without an account, database or environment settings. Stop it with Ctrl+C.

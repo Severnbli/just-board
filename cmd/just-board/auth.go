@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"just-board/internal/web"
 )
 
 type app struct {
@@ -251,7 +253,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			render(w, "login", a.siteKey)
 			return
 		case "/assets/login.js", "/assets/pages.css":
-			http.FileServer(http.FS(site)).ServeHTTP(w, r)
+			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 			return
 		}
 	} else {
@@ -333,5 +335,5 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		return
 	}
-	http.FileServer(http.FS(site)).ServeHTTP(w, r)
+	http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 }

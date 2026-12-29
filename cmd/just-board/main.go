@@ -1,19 +1,17 @@
 package main
 
 import (
-	"embed"
 	"flag"
 	"log"
 	"net"
 	"net/http"
 	"time"
+
+	"just-board/internal/web"
 )
 
-//go:embed index.html assets/storage.js assets/local.js assets/login.js assets/pages.css assets/app.js assets/style.css assets/board.wasm assets/wasm_exec.js
-var site embed.FS
-
 func localEditor() http.Handler {
-	files := http.FileServer(http.FS(site))
+	files := http.FileServer(http.FS(web.Site))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)

@@ -1,0 +1,10 @@
+package web
+
+import "embed"
+
+// Site contains the files served by both the authenticated and local editors.
+//
+//go:embed index.html assets/app.js assets/style.css assets/storage.js assets/local.js
+//go:embed assets/login.js assets/pages.css
+//go:embed assets/board.wasm assets/wasm_exec.js
+var Site embed.FS

@@ -22,7 +22,7 @@ Add read-only information to the inspector only when the user explicitly request
 
 # Editor controls
 
-Use this reference when changing input handling or testing the editor. The toolbar and menu labels live in [index.html](index.html). The event handlers, including `toolShortcuts` and `document.onkeydown`, live in [app.js](assets/app.js).
+Use this reference when changing input handling or testing the editor. The toolbar and menu labels live in [index.html](internal/web/index.html). The event handlers, including `toolShortcuts` and `document.onkeydown`, live in [app.js](internal/web/assets/app.js).
 
 ## Tools
 
