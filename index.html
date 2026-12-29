@@ -144,7 +144,6 @@
     transform-origin: left center;
     pointer-events: none;
   }
-  .endpoint.start { background: #3658e4 }
   .handle {
     position: absolute;
     width: 14px;
@@ -374,6 +373,25 @@ function faceEachOther(from, to) {
   }
 }
 
+function nearestBorders(from, to) {
+  const first = shapes.find(shape => shape.id === from.id)
+  const second = shapes.find(shape => shape.id === to.id)
+  const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 })
+  const closest = (shape, target) => {
+    const x = (target.x - shape.x) / shape.size
+    const y = (target.y - shape.y) / shape.size
+    if (shape.type === 'circle') return borderPoint(shape, x, y)
+    return { id: shape.id, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
+  }
+
+  // Project onto squares first so a circle faces the nearest edge or corner.
+  const a = closest(first, center(second))
+  const b = closest(second, first.type === 'circle' ? center(first) : resolvePoint(a))
+  const start = second.type === 'circle' ? a : closest(first, resolvePoint(b))
+  Object.assign(from, start)
+  Object.assign(to, b)
+}
+
 function connect(event) {
   const point = pointAt(event)
   if (!point) return
@@ -382,7 +400,7 @@ function connect(event) {
     render()
     return
   }
-  faceEachOther(pendingPoint, point)
+  nearestBorders(pendingPoint, point)
   const first = resolvePoint(pendingPoint)
   const second = resolvePoint(point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
@@ -439,7 +457,7 @@ function controls(link, from, to) {
 
 function endpoint(point, key, link) {
   const handle = document.createElement('div')
-  handle.className = 'endpoint' + (key === 'from' ? ' start' : '')
+  handle.className = 'endpoint'
   handle.title = key === 'from' ? 'Start point' : 'End point'
   if (key.endsWith('Control')) {
     handle.classList.add('control')
