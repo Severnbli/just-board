@@ -27,6 +27,8 @@ Use this reference when changing input handling or testing the editor. The toolb
 
 ## Shapes and selection
 
+In Move, Select or Pan, Ctrl+left-click a shape or link to add it to the selection or remove it if already selected. Ctrl+left-click on blank space keeps the selection.
+
 Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
 While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels, converted to board units at the current zoom.

@@ -550,17 +550,18 @@ function renderInspector() {
   const link = first.type === 'link'
   properties.hidden = link
   if (link) {
-    figureName.textContent = 'Link'
+    figureName.textContent = group ? 'Links' : 'Link'
     return
   }
   const figures = selected.filter(shape => shape.type !== 'link')
-  const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
+  const type = selected.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   const bounds = selectionBounds()
-  document.querySelector('#singleSize').hidden = group
-  document.querySelector('#groupSize').hidden = !group
-  showInput(inputs.x, bounds.left + (group ? bounds.width / 2 : 0))
-  showInput(inputs.y, bounds.top + (group ? bounds.height / 2 : 0))
+  const multipleFigures = figures.length > 1
+  document.querySelector('#singleSize').hidden = multipleFigures
+  document.querySelector('#groupSize').hidden = !multipleFigures
+  showInput(inputs.x, bounds.left + (multipleFigures ? bounds.width / 2 : 0))
+  showInput(inputs.y, bounds.top + (multipleFigures ? bounds.height / 2 : 0))
   showInput(inputs.size, first.size)
   inputs.width.min = rounded(bounds.width * 24 / bounds.smallest)
   inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
@@ -592,7 +593,7 @@ function applyProperty(input) {
     if (name === 'x' || name === 'y') {
       const start = name === 'x' ? bounds.left : bounds.top
       const extent = name === 'x' ? bounds.width : bounds.height
-      const offset = value - start - (selected.length > 1 ? extent / 2 : 0)
+      const offset = value - start - (figures.length > 1 ? extent / 2 : 0)
       for (const shape of figures) shape[name] += offset
       if (!adjustment) repairMovedLinks()
     } else {
@@ -741,7 +742,7 @@ function render() {
   if (selected.length && selected[0].type !== 'link' && document.querySelector('#move').ariaPressed === 'true') {
     const bounds = selectionBounds()
     const { left, top, width, height } = bounds
-    if (selected.length > 1) {
+    if (selected.filter(shape => shape.type !== 'link').length > 1) {
       const outline = document.createElement('div')
       outline.className = 'groupBounds'
       position(outline, left, top)
@@ -932,6 +933,20 @@ function start(event, shape, resize) {
     connect(event)
     return
   }
+  if (event.button === 0 && event.ctrlKey && !resize) {
+    lastClick = null
+    if (!shape) return
+    if (selected.includes(shape)) {
+      selected = selected.filter(item => item !== shape)
+    } else if (shape.type === 'link') {
+      selected.push(shape)
+    } else {
+      // Keep figures first so the inspector and resize handle use figure bounds.
+      selected.unshift(shape)
+    }
+    render()
+    return
+  }
   if (pan || resize || !shape) lastClick = null
   const selecting = !pan && board.classList.contains('select')
   if (!pan && (selecting || !selected.includes(shape))) selected = shape ? [shape] : []
@@ -1037,6 +1052,7 @@ board.onpointermove = event => {
     selected.forEach((shape, index) => {
       const initial = drag.positions[index]
       if (shape.type === 'link') {
+        if (drag.initialShape.type !== 'link') return
         const from = moveEndpoint(initial.from, dx / view.scale, dy / view.scale)
         const to = moveEndpoint(initial.to, dx / view.scale, dy / view.scale)
         const a = resolvePoint(from)
