@@ -26,6 +26,7 @@ const resetCurve = document.querySelector('#resetCurve')
 const randomCurve = document.querySelector('#randomCurve')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
+const coordinates = document.querySelector('#coordinates')
 const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
 const viewKey = 'view:' + key
 const toolKey = 'tool:' + key
@@ -136,6 +137,7 @@ function centerOrigin() {
 }
 
 function updateView() {
+  updateCoordinates()
   positionLinkTools()
   scene.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
@@ -874,8 +876,15 @@ function render() {
   }
 }
 
+function updateCoordinates() {
+  const x = Math.round((cursor.x - view.x) / view.scale)
+  const y = Math.round((view.y - cursor.y) / view.scale)
+  coordinates.textContent = `X ${x}  Y ${y}`
+}
+
 function movePreview(event) {
   cursor = { x: event.clientX, y: event.clientY }
+  updateCoordinates()
   if (preview) position(preview, cursor.x, cursor.y)
 }
 
@@ -1281,6 +1290,7 @@ document.onkeydown = event => {
 
 
 let savedTools
+updateCoordinates()
 try {
   savedTools = JSON.parse(sessionStorage.getItem(toolKey))
 } catch {
