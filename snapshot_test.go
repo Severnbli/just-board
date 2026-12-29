@@ -1,0 +1,47 @@
+package main
+
+import (
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDrawingAccess(t *testing.T) {
+	a := testApp(t)
+	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner'),('reader@example.org','Reader');
+ INSERT INTO drawings(owner,name) VALUES(1,'Sketch');
+ INSERT INTO teams(name,creator) VALUES('Design',1);
+ INSERT INTO memberships VALUES(1,2);
+ INSERT INTO grants(drawing,account,role) VALUES(1,2,1);
+ INSERT INTO grants(drawing,team,role) VALUES(1,1,2);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.db.Exec("INSERT INTO sessions VALUES(?,2,?)", hash("test"), time.Now().Unix()+600); err != nil {
+		t.Fatal(err)
+	}
+	request := func(body string, expected int) {
+		r := httptest.NewRequest("PUT", "/api/drawings/1", strings.NewReader(body))
+		r.Header.Set("Origin", a.origin)
+		r.Header.Set("Cookie", "__Host-session=test")
+		r.Header.Set("X-CSRF-Token", a.session(r).csrf)
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		if w.Code != expected {
+			t.Fatalf("got %d, want %d", w.Code, expected)
+		}
+	}
+	const input = `{"revision":0,"snapshot":[{"type":"circle","size":10}]}`
+	request(input, 200)
+	request(input, 409)
+	request(`{"revision":1,"snapshot":[{"type":"link","variant":"simple","from":{"id":1},"to":{"id":2},"relativeControls":true}]}`, 400)
+	if _, err = a.db.Exec("DELETE FROM memberships"); err != nil {
+		t.Fatal(err)
+	}
+	request(input, 403)
+	if _, err = a.db.Exec("DELETE FROM grants WHERE account=2"); err != nil {
+		t.Fatal(err)
+	}
+	request(input, 404)
+}

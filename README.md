@@ -1,15 +1,34 @@
 # Just Board
 
-Just Board is a self-hosted web app for making simple drawings with shapes and connecting lines.
+Draw shapes and connect them with lines.
 
-## Self-hosting
+## Deployment
 
-Run `docker compose up -d` on your server to start the Docker Hub image. Configure a reverse proxy on the same host to forward HTTPS requests for your domain to port 8765. Set `JUST_BOARD_PORT` when starting Compose to use a different host port.
+Copy `.env.example` to `.env` and fill every setting. Keep this file private. Use a persistent random secret for `CODE_DIGEST_KEY`, the HTTPS origin without a trailing slash. Configure SMTP with authenticated STARTTLS or implicit TLS and a verified sender. Set up SPF, DKIM and DMARC and disable tracking.
 
-To run a local build from the repository, run `docker build -t severnbli/just-board:latest .` followed by `docker compose up -d --pull never`.
+Run `docker compose up -d` with the supplied Compose file and matching image. The service listens on loopback port 8765 by default. Terminate HTTPS at the reverse proxy.
 
-Open your domain in a browser. Use a different `board` query value for each drawing, such as `?board=ideas` or `?board=sketch`.
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8765;
+    proxy_set_header Host $host;
+}
+```
 
-Drawings are saved in browser storage for the current browser profile and site. Each visitor has their own copy. The server serves the app and stores no drawings.
+## Backup and restore
 
-Stop the service with `docker compose down`.
+The named volume holds `/data/board.db`. For a bind mount, give UID and GID 65532 write access to the directory. Stop the service with `docker compose stop` before copying the database. Keep backups private.
+
+```sh
+docker compose cp just-board:/data/board.db ./backup.db
+docker compose start
+```
+
+To restore, stop the service and save a separate copy of the current database. Replace the database in the volume with the backup and ensure ownership is 65532:65532 before starting. Substitute the actual volume name from `docker volume ls`.
+
+```sh
+docker run --rm -v just-board_board-data:/data -v "$PWD/backup.db:/backup:ro" alpine sh -ec 'cp /backup /data/restore.db && chown 65532:65532 /data/restore.db && mv /data/restore.db /data/board.db'
+docker compose start
+```
+
+Open the configured HTTPS origin, sign in with an email code and create a drawing. Use Account to manage teams and Sharing to grant drawing access.

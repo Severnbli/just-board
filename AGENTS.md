@@ -2,6 +2,12 @@
 
 Just Board is a self-hosted web app for simple drawings. Keep drawings in browser storage and use the server to serve the app.
 
+# Branches and releases
+
+Work on `dev` and commit changes there. When the user requests a release, push `dev` and open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
+
+Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against `main`. Remove the prompts before submitting.
+
 # Verification
 
 After changing the app, rebuild the embedded assets, restart the service and verify the affected behavior in a browser.

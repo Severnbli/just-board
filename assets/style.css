@@ -260,6 +260,7 @@
     pointer-events: none;
     background: white;
   }
+  footer a, footer button { pointer-events: auto }
   #coordinates { font-variant-numeric: tabular-nums; white-space: pre }
   output { display: block }
   @media (max-width: 1130px) {

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Just Board</title>
-<link rel="stylesheet" href="./assets/style.css">
+<link rel="stylesheet" href="/assets/style.css">
 <main aria-label="Just Board">
   <div id="scene"></div>
   <div id="linkTools" hidden>
@@ -148,7 +148,12 @@
 <footer>
   <span id="coordinates"></span>
   <output></output>
+  <a href="/drawings">Drawings</a> · <a href="?share=1">Sharing</a>
+  <div id="conflict" hidden>
+    <button id="reloadLatest">Reload latest</button>
+    <button id="saveCopy">Save my changes as a new drawing</button>
+  </div>
 </footer>
-<script src="./assets/wasm_exec.js"></script>
-<script type="module" src="./assets/app.js"></script>
+<script src="/assets/wasm_exec.js"></script>
+<script type="module" src="/assets/app.js"></script>
 </html>
