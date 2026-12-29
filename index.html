@@ -386,7 +386,13 @@ function connect(event) {
   const first = resolvePoint(pendingPoint)
   const second = resolvePoint(point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
-  const link = { type: 'link', from: pendingPoint, to: point }
+  const dx = (second.x - first.x) / 3
+  const dy = (second.y - first.y) / 3
+  const link = {
+    type: 'link', from: pendingPoint, to: point,
+    startControl: { x: dx, y: dy },
+    endControl: { x: -dx, y: -dy }
+  }
   shapes.push(link)
   selected = [link]
   activateMode('move')
