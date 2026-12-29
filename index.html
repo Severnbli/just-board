@@ -331,6 +331,10 @@ zoomIn.onclick = () => stepZoom(1)
 zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
 
 const modes = document.querySelectorAll('nav [aria-pressed]')
+function showMode(id) {
+  for (const mode of modes) mode.setAttribute('aria-pressed', mode.id === id)
+}
+
 function activateMode(id) {
   preview?.remove()
   preview = null
@@ -339,7 +343,7 @@ function activateMode(id) {
   pendingPoint = null
   if (id === 'link') selected = []
   board.classList.toggle('select', id === 'select')
-  for (const mode of modes) mode.setAttribute('aria-pressed', mode.id === id)
+  showMode(id)
   render()
 }
 
@@ -727,6 +731,10 @@ function start(event, shape, resize) {
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
     initial: pan ? {...view} : {...shape}, positions: selected.map(item => ({...item})),
     initialShape: shape, selecting, resize, pan }
+  if (event.button === 1) {
+    drag.previousTool = document.querySelector('nav [aria-pressed="true"]').id
+    showMode('pan')
+  }
   if (event.pointerType === 'mouse' && event.button === 0 && !selecting && !resize) {
     drag.hold = setTimeout(() => {
       drag.previousMode = pan ? 'pan' : 'move'
@@ -855,9 +863,11 @@ board.onlostpointercapture = event => {
   if (drag?.id === event.pointerId) {
     clearTimeout(drag.hold)
     drag.box?.remove()
+    if (drag.previousTool) showMode(drag.previousTool)
     if (drag.previousMode) activateMode(drag.previousMode)
     if (!drag.pan && !drag.selecting) save()
     board.classList.remove('panning')
+    if (drag.previousTool) render()
     drag = null
   }
 }
