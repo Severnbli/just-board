@@ -252,10 +252,12 @@ function concealedEnd(endpoint, anchor) {
   if (!endpoint.id) return anchor
   const shape = shapes.find(item => item.id === endpoint.id)
   // Extend the stroke toward the center beneath the opaque figure.
-  const inset = Math.min(1, 10 / shape.size)
+  const dx = shape.x + shape.size / 2 - anchor.x
+  const dy = shape.y + shape.size / 2 - anchor.y
+  const inset = Math.min(1, 20 / Math.hypot(dx, dy))
   return {
-    x: anchor.x + (shape.x + shape.size / 2 - anchor.x) * inset,
-    y: anchor.y + (shape.y + shape.size / 2 - anchor.y) * inset
+    x: anchor.x + dx * inset,
+    y: anchor.y + dy * inset
   }
 }
 
@@ -270,12 +272,13 @@ function renderLinks() {
     line.setAttribute('width', 1)
     line.setAttribute('height', 1)
     const path = document.createElementNS(line.namespaceURI, 'path')
-    const start = concealedEnd(link.from, from)
-    const end = concealedEnd(link.to, to)
+    const strokeStart = concealedEnd(link.from, from)
+    const strokeEnd = concealedEnd(link.to, to)
     const [a, b] = controls(link, from, to)
     path.setAttribute('fill', 'none')
-    path.setAttribute('d', `M${start.x} ${start.y} L${from.x} ${from.y} ` +
-      `C${a.x} ${a.y} ${b.x} ${b.y} ${to.x} ${to.y} L${end.x} ${end.y}`)
+    path.setAttribute('stroke-linejoin', 'round')
+    path.setAttribute('d', `M${strokeStart.x} ${strokeStart.y} L${from.x} ${from.y} ` +
+      `C${a.x} ${a.y} ${b.x} ${b.y} ${to.x} ${to.y} L${strokeEnd.x} ${strokeEnd.y}`)
     const hit = path.cloneNode()
     hit.setAttribute('stroke', 'transparent')
     hit.setAttribute('stroke-width', 14 / view.scale)
