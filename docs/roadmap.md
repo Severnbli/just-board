@@ -2,6 +2,14 @@
 
 The current editor saves drawings in browser storage. The next release will let anyone with a verified email create an account, form teams and share drawings across devices. The milestones below describe planned work.
 
+## Preview setup
+
+- [x] Configure the VPS environment for the existing Turnstile widget, SMTP and HTTPS origin.
+- [x] Enable the Nginx site and proxy HTTPS to the Compose service on `127.0.0.1:8765`.
+- [x] Start the preview and verify that [Just Board](https://just-board.severnbli.dev/) serves the editor and WebAssembly over HTTPS.
+
+The preview runs the current editor. Email delivery and Turnstile verification depend on the integration in milestone 2.
+
 ## 1. Persistent storage and deployment
 
 - Run one Go server with SQLite on a persistent Docker volume. Use versioned migrations, foreign keys and transactions for accounts, sessions, challenges, teams, memberships, invitations, drawings and grants.
