@@ -268,8 +268,32 @@ function activateMode(id) {
 
 for (const button of modes) button.onclick = () => activateMode(button.id)
 
+function cornerRadius(shape) {
+  return shape.type === 'circle' ? 0.5 : (shape.roundness ?? 0) / 200
+}
+
+// Offset from the nearest point on the square inside the rounded corners.
+function cornerOffset(shape, x, y) {
+  const inset = 0.5 - cornerRadius(shape)
+  const offset = value => value - Math.max(-inset, Math.min(inset, value))
+  return { x: offset(x - 0.5), y: offset(y - 0.5) }
+}
+
 function borderPoint(shape, x, y) {
-  return { id: shape.id, ...boardCore.border(x, y, shape.type === 'circle') }
+  const radius = cornerRadius(shape)
+  const edge = boardCore.border(x, y, radius === 0.5)
+  const inset = 0.5 - radius
+  if (radius && radius < 0.5 && Math.min(Math.abs(edge.x - 0.5), Math.abs(edge.y - 0.5)) > inset) {
+    // Intersect the center ray with the outer arc of the corner circle.
+    const length = Math.hypot(x - 0.5, y - 0.5)
+    const dx = (x - 0.5) / length
+    const dy = (y - 0.5) / length
+    const projection = inset * (Math.abs(dx) + Math.abs(dy))
+    const offset = inset * (Math.abs(dx) - Math.abs(dy))
+    const distance = projection + Math.sqrt(Math.max(0, radius ** 2 - offset ** 2))
+    return { id: shape.id, x: 0.5 + dx * distance, y: 0.5 + dy * distance }
+  }
+  return { id: shape.id, ...edge }
 }
 
 function pointAt(event, fallback) {
@@ -280,7 +304,8 @@ function pointAt(event, fallback) {
     const u = (x - shape.x) / shape.size
     const v = (y - shape.y) / shape.size
     if (u < 0 || u > 1 || v < 0 || v > 1) continue
-    if (shape.type === 'circle' && Math.hypot(u - 0.5, v - 0.5) > 0.5) continue
+    const offset = cornerOffset(shape, u, v)
+    if (Math.hypot(offset.x, offset.y) > cornerRadius(shape)) continue
     shape.id ||= nextId++
     return { id: shape.id, x: u, y: v }
   }
@@ -319,7 +344,14 @@ function nearestBorders(from, to) {
   const closest = (shape, target) => {
     const x = (target.x - shape.x) / shape.size
     const y = (target.y - shape.y) / shape.size
-    if (shape.type === 'circle') return borderPoint(shape, x, y)
+    const radius = cornerRadius(shape)
+    if (radius) {
+      const offset = cornerOffset(shape, x, y)
+      const distance = Math.hypot(offset.x, offset.y)
+      if (!distance) return borderPoint(shape, x, y)
+      const scale = radius / distance - 1
+      return { id: shape.id, x: x + offset.x * scale, y: y + offset.y * scale }
+    }
     return { id: shape.id, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
   }
 
@@ -461,13 +493,18 @@ const maxNormalAngle = Math.PI / 3
 function angleFromNormal(endpoint, anchor, target) {
   if (!endpoint.id) return 0
   const shape = shapes.find(item => item.id === endpoint.id)
-  const nx = anchor.x - shape.x - shape.size / 2
-  const ny = anchor.y - shape.y - shape.size / 2
+  let nx = anchor.x - shape.x - shape.size / 2
+  let ny = anchor.y - shape.y - shape.size / 2
+  if (cornerRadius(shape)) {
+    const offset = cornerOffset(shape, (anchor.x - shape.x) / shape.size, (anchor.y - shape.y) / shape.size)
+    nx = offset.x
+    ny = offset.y
+  }
   const dx = target.x - anchor.x
   const dy = target.y - anchor.y
   let forward = dx * nx + dy * ny
   let sideways = dx * ny - dy * nx
-  if (shape.type === 'square') {
+  if (!cornerRadius(shape)) {
     const corner = Math.abs(Math.abs(nx) - Math.abs(ny)) < 1e-8 * shape.size
     const horizontal = corner ? dx * nx >= dy * ny : Math.abs(nx) > Math.abs(ny)
     forward = horizontal ? dx * nx : dy * ny
@@ -617,6 +654,9 @@ function renderInspector() {
   showInput(inputs.title, figures.every(shape => (shape.title || '') === title) ? title : undefined)
   const font = fontSize(first)
   showInput(inputs.fontSize, figures.every(shape => fontSize(shape) === font) ? font : undefined)
+  inputs.roundness.parentElement.hidden = type !== 'square'
+  const roundness = first.roundness ?? 0
+  showInput(inputs.roundness, figures.every(shape => (shape.roundness ?? 0) === roundness) ? roundness : undefined)
 }
 
 function resizeSelection(bounds, positions, scale) {
@@ -632,8 +672,8 @@ function applyProperty(input) {
   } else if (!Number.isFinite(value) || !input.validity.valid) {
     renderInspector()
     return
-  } else if (name === 'fontSize') {
-    for (const shape of figures) shape.fontSize = value
+  } else if (name === 'fontSize' || name === 'roundness') {
+    for (const shape of figures) shape[name] = value
   } else {
     const bounds = selectionBounds()
     if (name === 'x' || name === 'y') {
@@ -665,10 +705,11 @@ properties.onpointerdown = event => {
   const bounds = selectionBounds()
   const extent = input === inputs.height ? bounds.height :
     input === inputs.width || input === inputs.size ? bounds.width : null
+  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0])
   adjustment = {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
-    value: extent ?? (input.value === '' ? fontSize(selected[0]) : input.valueAsNumber),
+    value: extent ?? (input.value === '' ? initial : input.valueAsNumber),
     minimum: extent ? extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
     originals: selected.map(shape => ({ ...shape })),
     links: ['x', 'y'].includes(input.name) ? movedLinks().map(link => ({
@@ -695,7 +736,8 @@ function updateAdjustment(event) {
   const { input, originals, bounds, extent } = adjustment
   const step = event.ctrlKey ? 0.01 : event.shiftKey ? 0.1 : 1
   adjustment.distance += delta * step
-  const value = Math.max(adjustment.minimum, adjustment.value + adjustment.distance)
+  const maximum = input.max === '' ? Infinity : Number(input.max)
+  const value = Math.min(maximum, Math.max(adjustment.minimum, adjustment.value + adjustment.distance))
   if (extent) {
     resizeSelection(bounds, originals, value / extent)
     render()
@@ -724,7 +766,7 @@ function finishAdjustment(cancel) {
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
     selected.forEach((shape, index) => {
-      if (!Object.hasOwn(originals[index], 'fontSize')) delete shape.fontSize
+      if (!Object.hasOwn(originals[index], input.name)) delete shape[input.name]
       Object.assign(shape, originals[index])
     })
     for (const { link, from, to } of links) Object.assign(link, { from, to })
@@ -772,6 +814,7 @@ function render() {
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
     element.style.width = element.style.height = shape.size + 'px'
+    if (shape.roundness) element.style.borderRadius = shape.roundness / 2 + '%'
     if (shape.title) {
       const label = document.createElement('span')
       label.textContent = element.title = shape.title
