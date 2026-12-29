@@ -1,15 +1,22 @@
 # Just Board
 
-Just Board is a self-hosted web app for making simple drawings with shapes and connecting lines.
+Draw shapes and connect them with lines. Each browser saves its own drawings.
 
-## Self-hosting
+## Docker Compose
 
-Run `docker compose up -d` on your server to start the Docker Hub image. Configure a reverse proxy on the same host to forward HTTPS requests for your domain to port 8765. Set `JUST_BOARD_PORT` when starting Compose to use a different host port.
+Save this as `compose.yaml` and run `docker compose up -d`.
 
-To run a local build from the repository, run `docker build -t severnbli/just-board:latest .` followed by `docker compose up -d --pull never`.
+```yaml
+services:
+  just-board:
+    image: severnbli/just-board:latest
+    ports:
+      - "127.0.0.1:${JUST_BOARD_PORT:-8765}:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+```
 
-Open your domain in a browser. Use a different `board` query value for each drawing, such as `?board=ideas` or `?board=sketch`.
-
-Drawings are saved in browser storage for the current browser profile and site. Each visitor has their own copy. The server serves the app and stores no drawings.
-
-Stop the service with `docker compose down`.
+Open [http://localhost:8765](http://localhost:8765) on the host. Use `?board=ideas` or `?board=sketch` to switch between drawings.
