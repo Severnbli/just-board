@@ -26,4 +26,6 @@ Choose Link and click two figures to draw a straight link between the closest po
 
 Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or left-drag a box around shapes. The box selects any shape whose bounds it touches. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading resets the view.
 
-Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click for Undo, Redo, Select All, Copy, Paste and Delete. Use Ctrl+Z, Ctrl+Shift+Z and Ctrl+A for the first three commands. Reloading clears history.
+Press Z to fit the whole drawing or X to fit the selection. Press C to center the view on the cursor at the current zoom. Go to Cursor in the right-click menu centers the spot you right-clicked.
+
+Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click for Undo, Redo, Select All, Go to Cursor, Copy, Paste and Delete. Use Ctrl+Z, Ctrl+Shift+Z and Ctrl+A for the first three commands. Reloading clears history.

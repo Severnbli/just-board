@@ -15,6 +15,7 @@ const copy = document.querySelector('#copy')
 const undo = document.querySelector('#undo')
 const redo = document.querySelector('#redo')
 const selectAll = document.querySelector('#selectAll')
+const goToCursor = document.querySelector('#goToCursor')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu')
 const remove = document.querySelector('#remove')
@@ -111,6 +112,34 @@ function scaleAt(scale, x, y) {
   view.x = x - (x - view.x) * ratio
   view.y = y - (y - view.y) * ratio
   view.scale = scale
+  updateView()
+}
+
+function focusContent(selectionOnly) {
+  const targets = scene.querySelectorAll(selectionOnly ? '.shape.selected, .connector.selected' : '.shape, .connector')
+  if (!targets.length) return
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const target of targets) {
+    const element = target.classList.contains('connector') ? target.lastElementChild : target
+    const rect = element.getBoundingClientRect()
+    left = Math.min(left, rect.left)
+    top = Math.min(top, rect.top)
+    right = Math.max(right, rect.right)
+    bottom = Math.max(bottom, rect.bottom)
+  }
+  const fit = Math.min(innerWidth * 0.8 / (right - left), innerHeight * 0.8 / (bottom - top))
+  const scale = Math.max(0.2, Math.min(4, view.scale * fit))
+  view.x = innerWidth / 2 - ((left + right) / 2 - view.x) * scale / view.scale
+  view.y = innerHeight / 2 - ((top + bottom) / 2 - view.y) * scale / view.scale
+  view.scale = scale
+  updateView()
+}
+
+goToCursor.onclick = () => {
+  const point = menu.hidden ? cursor : menuPoint
+  menu.hidden = true
+  view.x += innerWidth / 2 - point.x
+  view.y += innerHeight / 2 - point.y
   updateView()
 }
 
@@ -1045,6 +1074,14 @@ document.onkeydown = event => {
     action.click()
   }
   else if (shortcut && !event.altKey && !event.shiftKey && key === 'a') selectAll.click()
+  else if (!shortcut && !event.altKey && !event.shiftKey && ['z', 'x', 'c'].includes(key)) {
+    if (event.repeat) return
+    if (key === 'c') goToCursor.click()
+    else {
+      menu.hidden = true
+      focusContent(key === 'x')
+    }
+  }
   else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
     menu.hidden = true
     if (!event.repeat) document.getElementById(toolShortcuts[key]).click()
