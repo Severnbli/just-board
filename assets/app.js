@@ -22,6 +22,7 @@ const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu[aria-label="Shape actions"]')
 const linkButton = document.querySelector('#link')
 const linkVariants = document.querySelector('#linkVariants')
+const resetCurve = document.querySelector('#resetCurve')
 const randomCurve = document.querySelector('#randomCurve')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
@@ -240,7 +241,7 @@ for (const option of linkVariants.querySelectorAll('button')) {
     for (const button of linkVariants.querySelectorAll('button')) {
       button.ariaPressed = String(button === option)
     }
-    linkButton.title = option.textContent + ' link (3)'
+    linkButton.title = option.textContent.trim() + ' link (3)'
     activateMode('link')
   }
 }
@@ -353,6 +354,7 @@ function connect(event) {
   const second = resolvePoint(point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
   const link = { type: 'link', variant: linkButton.dataset.variant, from: pendingPoint, to: point, relativeControls: true }
+  randomizeLink(link)
   shapes.push(link)
   selected = [link]
   activateMode('move')
@@ -371,13 +373,13 @@ function renderLinks() {
     line.setAttribute('height', 1)
     const path = document.createElementNS(line.namespaceURI, 'path')
     path.setAttribute('fill', 'none')
-    const start = `M${from.x} ${from.y}`
+    const pathStart = `M${from.x} ${from.y}`
     const end = `${to.x} ${to.y}`
     if (link.variant === 'simple') {
-      path.setAttribute('d', `${start} L${end}`)
+      path.setAttribute('d', `${pathStart} L${end}`)
     } else {
       const [a, b] = controls(link, from, to)
-      path.setAttribute('d', `${start} C${a.x} ${a.y} ${b.x} ${b.y} ${end}`)
+      path.setAttribute('d', `${pathStart} C${a.x} ${a.y} ${b.x} ${b.y} ${end}`)
     }
     const hit = path.cloneNode()
     hit.setAttribute('stroke', 'transparent')
@@ -433,6 +435,7 @@ function positionLinkTools() {
 
   const from = resolvePoint(link.from)
   const to = resolvePoint(link.to)
+  resetCurve.hidden = link.variant !== 'simple'
   randomCurve.hidden = link.variant === 'simple'
   if (link.variant === 'simple') {
     position(linkTools, view.x + (from.x + to.x) * view.scale / 2,
@@ -501,17 +504,8 @@ function applyBend(link, bend) {
   return false
 }
 
-function resetCurve(link) {
-  nearestBorders(link.from, link.to)
-  delete link.startControl
-  delete link.endControl
-}
-
-function randomizeCurve(link) {
-  const bend = randomBend()
-  if (applyBend(link, bend)) return
-  resetCurve(link)
-  applyBend(link, bend)
+function randomizeLink(link) {
+  if (link.variant !== 'simple') applyBend(link, randomBend())
 }
 
 function repairMovedLinks() {
@@ -528,25 +522,19 @@ function repairMovedLinks() {
     // Project the center-to-center direction onto the borders so diagonal
     // movement can place a square attachment anywhere along an edge.
     faceEachOther(link.from, link.to, true)
-    if (link.variant !== 'simple') applyBend(link, randomBend())
+    randomizeLink(link)
   }
-}
-
-function updateCurve(randomize) {
-  const [link] = selected
-  if (drag || preview || linkTools.hidden) return
-  if (randomize) {
-    randomizeCurve(link)
-  } else {
-    resetCurve(link)
-  }
-  render()
-  save()
 }
 
 linkTools.onpointerdown = event => event.stopPropagation()
-document.querySelector('#resetCurve').onclick = () => updateCurve(false)
-randomCurve.onclick = () => updateCurve(true)
+linkTools.onclick = () => {
+  if (drag || preview || linkTools.hidden) return
+  const [link] = selected
+  nearestBorders(link.from, link.to)
+  randomizeLink(link)
+  render()
+  save()
+}
 
 function endpoint(point, key, link) {
   const handle = document.createElement('div')

@@ -25,10 +25,12 @@
   <button id="square" title="Square (2)" aria-keyshortcuts="2"><i></i><span>Square</span><kbd>2</kbd></button>
   <button id="link" data-variant="curved" title="Curved link (3)" aria-haspopup="true" aria-expanded="false" aria-keyshortcuts="3" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="5" cy="17" r="3"/>
-      <circle cx="19" cy="7" r="3"/>
-      <path class="curved" d="M7.5 15.2 C18 22 6 2 16.5 8.8"/>
-      <path class="simple" d="M7.5 15.2 16.5 8.8"/>
+      <g id="linkEnds">
+        <circle cx="5" cy="17" r="3"/>
+        <circle cx="19" cy="7" r="3"/>
+      </g>
+      <path id="curvedPath" class="curved" d="M7.5 15.2 C18 22 6 2 16.5 8.8"/>
+      <path id="simplePath" class="simple" d="M7.5 15.2 16.5 8.8"/>
     </svg>
     <span>Link</span><kbd>3</kbd>
   </button>
@@ -102,8 +104,20 @@
   </div>
 </aside>
 <menu id="linkVariants" hidden aria-label="Link variants">
-  <button data-variant="simple" aria-pressed="false">Simple</button>
-  <button data-variant="curved" aria-pressed="true">Curved</button>
+  <button data-variant="simple" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#linkEnds"/>
+      <use href="#simplePath"/>
+    </svg>
+    Simple
+  </button>
+  <button data-variant="curved" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#linkEnds"/>
+      <use href="#curvedPath"/>
+    </svg>
+    Curved
+  </button>
 </menu>
 <menu hidden aria-label="Shape actions">
   <button id="undo" disabled>Undo <kbd>Ctrl+Z</kbd></button>

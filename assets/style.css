@@ -55,7 +55,7 @@
   .toolsDivider { border-left: 1px solid #dfe4ea }
   .scale { display: flex; border-left: 1px solid #dfe4ea; padding-left: 4px }
   .scale button { padding-inline: 6px }
-  nav svg, #linkTools svg {
+  nav svg, #linkVariants svg, #linkTools svg {
     width: 18px;
     height: 18px;
     fill: none;
@@ -66,7 +66,7 @@
   }
   #link[data-variant="simple"] .curved,
   #link[data-variant="curved"] .simple,
-  #randomCurve[hidden] { display: none }
+  #linkTools button[hidden] { display: none }
   button:disabled { opacity: .4; cursor: default }
   button i { width: 14px; height: 14px; border: 2px solid currentColor }
   #circle i, .circle { border-radius: 50% }
@@ -80,6 +80,7 @@
     border-radius: 10px;
     box-shadow: 0 4px 16px #20304020;
   }
+  #linkVariants button { justify-content: flex-start }
   menu button { width: 100%; justify-content: space-between }
   kbd { font-size: 11px; color: #64748b }
   .shape {
