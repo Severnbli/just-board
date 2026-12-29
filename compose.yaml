@@ -1,6 +1,6 @@
 services:
   whiteboard:
-    build: .
+    image: severnbli/just-board:latest
     ports:
       - "127.0.0.1:${WHITEBOARD_PORT:-8765}:8080"
     read_only: true
