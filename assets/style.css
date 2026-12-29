@@ -29,6 +29,8 @@
     border-radius: 14px;
     box-shadow: 0 4px 16px #20304012;
   }
+  #historyTools { left: 12px; transform: none }
+  #historyTools button { display: flex; padding: 10px }
   button {
     display: flex;
     align-items: center;
@@ -238,6 +240,9 @@
   }
   aside header span { color: #536477; font-size: 13px }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
+  @media (max-width: 1130px) {
+    #historyTools { top: 80px }
+  }
   @media (max-width: 950px) {
     button { padding: 7px; font-size: 12px }
     #zoom { min-width: 72px }
@@ -256,6 +261,8 @@
     }
   }
   @media (max-width: 480px) {
+    #historyTools { top: 70px; left: 6px }
+    #historyTools button { padding: 6px }
     nav { gap: 1px; padding: 4px }
     nav button { padding: 4px; gap: 2px }
     #zoom { min-width: 52px }

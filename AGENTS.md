@@ -58,7 +58,9 @@ Z and X fit the rendered bounds of shapes and link paths with a 10% margin on ea
 
 ## Menu, clipboard and history
 
-Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click for Undo, Redo, Select All, Go to Cursor, Copy, Paste and Delete. Use Ctrl+Z, Ctrl+Shift+Z and Ctrl+A for the first three commands. Reloading clears history.
+Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click the board for Select All, Go to Cursor, Copy, Paste and Delete. Use the top-left bar for Undo and Redo or press Ctrl+Z and Ctrl+Shift+Z. Reloading clears history.
+
+Select All or Ctrl+A selects every figure and switches to Move.
 
 - Right-click a selected item to keep the selection, another item to select it alone, or empty space to clear the selection.
 - Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied shape on the right-click point.
