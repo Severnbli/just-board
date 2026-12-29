@@ -1,6 +1,6 @@
 # Just Board roadmap
 
-The current editor saves drawings in browser storage. The next release will let anyone with a verified email create an account, form teams and share drawings across devices. The milestones below describe planned work.
+The shared drawings release supports verified email accounts, teams and drawings across devices. The milestones below describe the implementation and release checks.
 
 ## Preview setup
 
@@ -8,7 +8,7 @@ The current editor saves drawings in browser storage. The next release will let 
 - [x] Enable the Nginx site and proxy HTTPS to the Compose service on `127.0.0.1:8765`.
 - [x] Start the preview and verify that [Just Board](https://just-board.severnbli.dev/) serves the editor and WebAssembly over HTTPS.
 
-The preview runs the current editor. Email delivery and Turnstile verification depend on the integration in milestone 2.
+Live email delivery and Turnstile verification require the HTTPS deployment.
 
 ## 1. Persistent storage and deployment
 

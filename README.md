@@ -31,4 +31,4 @@ docker run --rm -v just-board_board-data:/data -v "$PWD/backup.db:/backup:ro" al
 docker compose start
 ```
 
-Open [http://localhost:8765](http://localhost:8765) on the host. Use `?board=ideas` or `?board=sketch` to switch between drawings.
+Open the configured HTTPS origin, sign in with an email code and create a drawing. Use Account to manage teams and Sharing to grant drawing access.

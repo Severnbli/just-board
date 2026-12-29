@@ -219,24 +219,30 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
 	}
 	w.Header().Set("Content-Security-Policy", policy)
-	if r.Method == "POST" {
+	if r.Method == "POST" || r.Method == "PUT" {
 		if r.Header.Get("Origin") != a.origin {
 			w.WriteHeader(403)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 8192)
-		if r.ParseForm() != nil {
-			w.WriteHeader(400)
-			return
-		}
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		switch path {
-		case "/auth/code":
-			a.issue(w, r, ip)
-			return
-		case "/auth/verify":
-			a.redeem(w, r, ip)
-			return
+		if !strings.HasPrefix(path, "/api/drawings/") {
+			if r.Method == "PUT" {
+				w.WriteHeader(405)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, 8192)
+			if r.ParseForm() != nil {
+				w.WriteHeader(400)
+				return
+			}
+			ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+			switch path {
+			case "/auth/code":
+				a.issue(w, r, ip)
+				return
+			case "/auth/verify":
+				a.redeem(w, r, ip)
+				return
+			}
 		}
 	} else if r.Method == "GET" {
 		switch path {
@@ -253,11 +259,19 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	u := a.session(r)
 	if u.id == 0 {
-		if r.Method == "GET" && !strings.HasPrefix(path, "/assets/") {
+		if r.Method == "GET" && !strings.HasPrefix(path, "/assets/") && !strings.HasPrefix(path, "/api/") {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(nextPath(path)), 303)
 		} else {
 			w.WriteHeader(401)
 		}
+		return
+	}
+	if strings.HasPrefix(path, "/api/drawings/") {
+		if u.nickname == "" {
+			w.WriteHeader(403)
+			return
+		}
+		a.snapshot(w, r, u)
 		return
 	}
 	if r.Method == "POST" && !hmac.Equal([]byte(u.csrf), []byte(r.PostForm.Get("csrf"))) {

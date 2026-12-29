@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-//go:embed index.html assets/login.js assets/pages.css assets/app.js assets/style.css assets/board.wasm assets/wasm_exec.js
+//go:embed index.html assets/storage.js assets/login.js assets/pages.css assets/app.js assets/style.css assets/board.wasm assets/wasm_exec.js
 var site embed.FS
 
 func main() {

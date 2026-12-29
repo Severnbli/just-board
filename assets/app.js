@@ -1,3 +1,5 @@
+import { drawing, key, saveSnapshot } from "/assets/storage.js"
+
 const go = new Go()
 const response = await fetch('/assets/board.wasm')
 if (!response.ok) throw new Error('Could not load board engine')
@@ -26,14 +28,10 @@ const variantMenus = document.querySelectorAll('menu[id$="Variants"]')
 const resetCurve = document.querySelector('#resetCurve')
 const randomCurve = document.querySelector('#randomCurve')
 const remove = document.querySelector('#remove')
-const status = document.querySelector('output')
 const coordinates = document.querySelector('#coordinates')
-const boardName = new URLSearchParams(location.search).get('board') || 'default'
-const key = 'just-board:' + boardName
-const legacyKey = 'whiteboard:' + boardName
 const viewKey = 'view:' + key
 const toolKey = 'tool:' + key
-let shapes = []
+let shapes = drawing.snapshot
 let selected = []
 let drag
 let clipboard
@@ -43,16 +41,10 @@ let preview
 let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 let placingWithRightButton = false
 
-try {
-  shapes = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(legacyKey)) || []
-} catch {
-  status.textContent = 'Browser storage unavailable'
-}
-
 if (!shapes.length) centerOrigin()
 
 try {
-  const saved = JSON.parse(sessionStorage.getItem(viewKey) ?? sessionStorage.getItem('view:' + legacyKey))
+  const saved = JSON.parse(sessionStorage.getItem(viewKey))
   if (shapes.length && saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
       Number.isFinite(saved.scale) && saved.scale >= 0.2 && saved.scale <= 4) {
     Object.assign(view, saved)
@@ -106,12 +98,7 @@ function save() {
   const history = boardCore.record(snapshot)
   undo.disabled = !history.undo
   redo.disabled = !history.redo
-  try {
-    localStorage.setItem(key, snapshot)
-    status.textContent = ''
-  } catch {
-    status.textContent = 'Changes could not be saved'
-  }
+  saveSnapshot(snapshot)
 }
 
 function restoreRevision(direction) {
@@ -573,7 +560,11 @@ function applyBend(link, bend) {
 }
 
 function randomizeLink(link) {
-  if (link.variant !== 'simple') applyBend(link, randomBend())
+  if (link.variant === 'simple') return
+  if (!applyBend(link, randomBend()) && !link.startControl) {
+    link.startControl = { x: 1 / 3, y: 0 }
+    link.endControl = { x: 1 / 3, y: 0 }
+  }
 }
 
 function movedLinks() {
@@ -1087,6 +1078,7 @@ function start(event, shape, resize) {
   cancelAnimationFrame(focusFrame)
   document.querySelector('#titleInput')?.blur()
   event.preventDefault()
+  if (viewer) shape = null
   const pan = event.button === 1 || board.classList.contains('pan')
   if (!pan && board.classList.contains('linking')) {
     connect(event)
@@ -1119,7 +1111,7 @@ function start(event, shape, resize) {
     drag.previousTool = document.querySelector('nav [aria-pressed="true"]').id
     showMode('pan')
   }
-  if (event.pointerType === 'mouse' && event.button === 0 && !selecting && !resize) {
+  if (!viewer && event.pointerType === 'mouse' && event.button === 0 && !selecting && !resize) {
     drag.hold = setTimeout(() => {
       drag.previousMode = pan ? 'pan' : 'move'
       drag.pan = false
@@ -1331,7 +1323,7 @@ document.onkeydown = event => {
 let savedTools
 updateCoordinates()
 try {
-  savedTools = JSON.parse(sessionStorage.getItem(toolKey) ?? sessionStorage.getItem('tool:' + legacyKey))
+  savedTools = JSON.parse(sessionStorage.getItem(toolKey))
 } catch {
   // Use the default tools if session storage is unavailable or invalid.
 }
@@ -1342,7 +1334,22 @@ for (const button of [squareButton, linkButton]) {
     if (option.dataset.variant === variant) setVariant(button, option)
   }
 }
-const tool = savedTools?.tool
+const viewer = drawing.role < 2
+if (viewer) {
+  for (const id of ['circle', 'square', 'link', 'move', 'select', 'undo', 'redo']) {
+    document.getElementById(id).disabled = true
+  }
+  document.addEventListener('keydown', event => {
+    if (!['KeyZ', 'KeyX', 'KeyC', 'KeyE'].includes(event.code) || event.ctrlKey || event.metaKey) {
+      event.stopImmediatePropagation()
+    }
+  }, true)
+  board.addEventListener('contextmenu', event => {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }, true)
+}
+const tool = viewer ? 'pan' : savedTools?.tool
 if (tool === 'circle' || tool === 'square') {
   document.getElementById(tool).click()
 } else if (Array.from(modes).some(button => button.id === tool)) {
