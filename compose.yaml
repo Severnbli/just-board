@@ -14,3 +14,7 @@ services:
 
 volumes:
   board-data:
+
+networks:
+  default:
+    enable_ipv6: true
