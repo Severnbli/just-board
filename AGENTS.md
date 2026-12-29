@@ -50,7 +50,7 @@ Right-click Link in the toolbar to choose Simple or Curved. Simple is the defaul
 
 ## View and focus
 
-Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading restores the board's zoom, position, active tool and link variant in the current tab.
+Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading restores the active tool and link variant in the current tab. Boards with drawings also restore zoom and position. The origin (0, 0) moves to the center of the screen when you open an empty board or remove the last shape.
 
 Use All (Z) or Selection (X) in the toolbar to fit the whole drawing or the selection. Press C to center the view on the cursor at the current zoom. Go to Cursor in the right-click menu centers the spot you right-clicked.
 

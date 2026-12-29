@@ -40,8 +40,16 @@ let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 let placingWithRightButton = false
 
 try {
+  shapes = JSON.parse(localStorage.getItem(key)) || []
+} catch {
+  status.textContent = 'Browser storage unavailable'
+}
+
+if (!shapes.length) centerOrigin()
+
+try {
   const saved = JSON.parse(sessionStorage.getItem(viewKey))
-  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
+  if (shapes.length && saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
       Number.isFinite(saved.scale) && saved.scale >= 0.2 && saved.scale <= 4) {
     Object.assign(view, saved)
     updateView()
@@ -60,12 +68,6 @@ window.addEventListener('pagehide', () => {
     // View and tool persistence are optional when browser storage is unavailable.
   }
 })
-
-try {
-  shapes = JSON.parse(localStorage.getItem(key)) || []
-} catch {
-  status.textContent = 'Browser storage unavailable'
-}
 
 let pendingPoint
 let nextId = 1
@@ -109,6 +111,7 @@ function restoreRevision(direction) {
   menu.hidden = true
   shapes = JSON.parse(boardCore.step(direction))
   selected = []
+  if (!shapes.length) centerOrigin()
   activateMode('move')
   save()
 }
@@ -124,6 +127,12 @@ selectAll.onclick = () => {
 function position(element, x, y) {
   element.style.left = x + 'px'
   element.style.top = y + 'px'
+}
+
+function centerOrigin() {
+  view.x = innerWidth / 2
+  view.y = innerHeight / 2
+  updateView()
 }
 
 function updateView() {
@@ -1007,6 +1016,7 @@ remove.onclick = () => {
   shapes = shapes.filter(shape => !selected.includes(shape) &&
     (shape.type !== 'link' || !ids.has(shape.from.id) && !ids.has(shape.to.id)))
   selected = []
+  if (!shapes.length) centerOrigin()
   render()
   save()
 }
