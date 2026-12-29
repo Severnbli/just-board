@@ -206,6 +206,10 @@
     user-select: text;
   }
   aside input:focus { outline: 2px solid #3658e4 }
+  aside input[type="number"] { cursor: ew-resize; touch-action: none; appearance: textfield }
+  aside input[type="number"]::-webkit-inner-spin-button { appearance: none }
+  aside input[type="number"]:focus { cursor: text }
+  body.adjusting, body.adjusting * { cursor: ew-resize !important }
   aside .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
   aside header {
     display: flex;
@@ -681,8 +685,7 @@ function resizeSelection(bounds, positions, scale, centered = false) {
   })
 }
 
-properties.onchange = event => {
-  const input = event.target
+function applyProperty(input) {
   const name = input.name
   const value = input.valueAsNumber
   const figures = selected.filter(shape => shape.type !== 'link')
@@ -706,7 +709,67 @@ properties.onchange = event => {
     }
   }
   render()
+}
+
+properties.onchange = event => {
+  applyProperty(event.target)
   save()
+}
+
+let adjustment
+properties.onpointerdown = event => {
+  const input = event.target
+  if (input.type !== 'number' || event.button !== 0 || adjustment) return
+  event.preventDefault()
+  document.activeElement.blur()
+  input.setPointerCapture(event.pointerId)
+  adjustment = {
+    input, id: event.pointerId, x: event.clientX,
+    start: input.value === '' ? fontSize(selected[0]) : input.valueAsNumber,
+    originals: selected.map(shape => ({ ...shape })),
+    moved: false
+  }
+}
+
+properties.onpointermove = event => {
+  if (adjustment?.id !== event.pointerId || event.buttons !== 1) return
+  const { input, x, start, originals } = adjustment
+  const distance = event.clientX - x
+  if (!adjustment.moved && Math.abs(distance) < 3) return
+  adjustment.moved = true
+  document.body.classList.add('adjusting')
+  const step = event.ctrlKey ? 0.01 : event.shiftKey ? 0.1 : 1
+  const minimum = input.min === '' ? -Infinity : Number(input.min)
+  // Always scale from the original geometry, including after hitting a minimum.
+  selected.forEach((shape, index) => Object.assign(shape, originals[index]))
+  input.value = Math.max(minimum, rounded(start + distance * step))
+  applyProperty(input)
+}
+
+function finishAdjustment(cancel) {
+  const { input, id, originals, moved } = adjustment
+  adjustment = null
+  document.body.classList.remove('adjusting')
+  if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
+  if (cancel && moved) {
+    selected.forEach((shape, index) => {
+      if (!Object.hasOwn(originals[index], 'fontSize')) delete shape.fontSize
+      Object.assign(shape, originals[index])
+    })
+    render()
+  } else if (moved) {
+    save()
+  } else if (!cancel) {
+    input.focus()
+    input.select()
+  }
+}
+
+properties.onpointerup = event => {
+  if (adjustment?.id === event.pointerId) finishAdjustment(false)
+}
+properties.onlostpointercapture = event => {
+  if (adjustment?.id === event.pointerId) finishAdjustment(true)
 }
 
 properties.onkeydown = event => {
@@ -1063,11 +1126,16 @@ board.onlostpointercapture = event => {
 }
 const toolShortcuts = { '1': 'circle', '2': 'square', '3': 'link', q: 'select', w: 'move', e: 'pan' }
 document.addEventListener('keydown', event => {
+  if (adjustment) {
+    event.stopPropagation()
+    if (event.key === 'Escape') finishAdjustment(true)
+    return
+  }
   if (event.key === 'Tab' && !properties.contains(event.target)) event.preventDefault()
 }, true)
 
 document.onkeydown = event => {
-  if (drag) return
+  if (drag || adjustment) return
   const shortcut = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
   if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
