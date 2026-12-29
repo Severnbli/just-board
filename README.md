@@ -1,0 +1,9 @@
+# Local whiteboard
+
+Run `python3 -m http.server 8765 --bind 127.0.0.1` from this directory and open http://127.0.0.1:8765/?board=ideas.
+
+In Outline, type `/embed` and paste the board URL. The browser viewing the wiki must be able to reach that address. For an HTTPS wiki, use an HTTPS address on your local network if the browser blocks the local HTTP frame.
+
+Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Copy duplicates the selection and Delete removes it. Click blank space to deselect.
+
+The board saves in browser local storage. Use a different `board` query value for each board. Storage depends on the browser profile, origin and embedding site. An embedded board may have separate storage from the standalone page. Changes stay on the device.

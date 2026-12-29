@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whiteboard</title>
+<style>
+  body {
+    margin: 0;
+    font: 14px system-ui, sans-serif;
+    color: #233344;
+    background: #f9fafb radial-gradient(#cbd4de 1px, transparent 1px) 0 0 / 20px 20px;
+    user-select: none;
+  }
+  main { position: fixed; inset: 0; touch-action: none; overflow: hidden }
+  nav {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #20304012;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover:enabled { background: #edf2ff }
+  button:disabled { opacity: .4; cursor: default }
+  button i { width: 14px; height: 14px; border: 2px solid currentColor }
+  #circle i, .circle { border-radius: 50% }
+  #copy { border-left: 1px solid #dfe4ea }
+  .shape {
+    position: absolute;
+    box-sizing: border-box;
+    background: #c9e6ff;
+    border: 2px solid #3676bf;
+    cursor: move;
+  }
+  .square { background: #ffe2ac; border-color: #b77824 }
+  .selected { outline: 2px solid #3658e4; outline-offset: 4px }
+  .handle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border: 2px solid #3658e4;
+    border-radius: 4px;
+    transform: translate(-50%, -50%);
+    cursor: nwse-resize;
+  }
+  output { position: fixed; bottom: 8px; left: 8px; background: white }
+  @media (max-width: 380px) {
+    button { padding: 8px; font-size: 12px }
+    button i { display: none }
+  }
+</style>
+<main aria-label="Whiteboard"></main>
+<nav aria-label="Shape tools">
+  <button id="circle"><i></i>Circle</button>
+  <button id="square"><i></i>Square</button>
+  <button id="copy" title="Duplicate (Ctrl or Cmd + D)">Copy</button>
+  <button id="remove" title="Delete or Backspace">Delete</button>
+</nav>
+<output></output>
+<script type="module">
+const board = document.querySelector('main')
+const copy = document.querySelector('#copy')
+const remove = document.querySelector('#remove')
+const status = document.querySelector('output')
+const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
+let shapes = []
+let selected
+let drag
+
+try {
+  shapes = JSON.parse(localStorage.getItem(key)) || []
+} catch {
+  status.textContent = 'Browser storage unavailable'
+}
+
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(shapes))
+    status.textContent = ''
+  } catch {
+    status.textContent = 'Changes could not be saved'
+  }
+}
+
+function position(element, x, y) {
+  element.style.left = x + 'px'
+  element.style.top = y + 'px'
+}
+
+function render() {
+  board.replaceChildren()
+  copy.disabled = remove.disabled = !selected
+  for (const shape of shapes) {
+    const element = document.createElement('div')
+    element.className = 'shape ' + shape.type
+    element.style.width = element.style.height = shape.size + 'px'
+    position(element, shape.x, shape.y)
+    element.onpointerdown = event => start(event, shape, false)
+    board.append(element)
+    if (shape === selected) {
+      element.classList.add('selected')
+      const handle = document.createElement('div')
+      handle.className = 'handle'
+      position(handle, shape.x + shape.size, shape.y + shape.size)
+      handle.onpointerdown = event => start(event, shape, true)
+      board.append(handle)
+    }
+  }
+}
+
+function place(type, size, x, y) {
+  selected = {
+    type, size,
+    x: Math.max(0, Math.min(x, board.clientWidth - size - 10)),
+    y: Math.max(66, Math.min(y, board.clientHeight - size - 10))
+  }
+  shapes.push(selected)
+  render()
+  save()
+}
+
+for (const type of ['circle', 'square']) {
+  document.querySelector('#' + type).onclick = () => {
+    const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
+    const offset = shapes.length % 6 * 18
+    place(type, size, (board.clientWidth - size) / 2 + offset,
+      (board.clientHeight - size + 60) / 2 + offset)
+  }
+}
+
+copy.onclick = () => {
+  const { type, size, x, y } = selected
+  place(type, size, x + 24, y + 24)
+}
+remove.onclick = () => {
+  shapes = shapes.filter(shape => shape !== selected)
+  selected = null
+  render()
+  save()
+}
+
+function start(event, shape, resize) {
+  event.stopPropagation()
+  if (drag || event.button !== 0) return
+  selected = shape
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, initial: {...shape}, resize }
+  board.setPointerCapture(event.pointerId)
+  render()
+}
+
+board.onpointerdown = () => {
+  if (!drag) {
+    selected = null
+    render()
+  }
+}
+board.onpointermove = event => {
+  if (drag?.id !== event.pointerId) return
+  const dx = event.clientX - drag.x
+  const dy = event.clientY - drag.y
+  const { x, y, size } = drag.initial
+  if (drag.resize) {
+    const limit = Math.min(board.clientWidth - x, board.clientHeight - y) - 10
+    selected.size = Math.max(24, Math.min(limit, size + (dx + dy) / 2))
+  } else {
+    selected.x = Math.max(0, Math.min(board.clientWidth - size - 10, x + dx))
+    selected.y = Math.max(66, Math.min(board.clientHeight - size - 10, y + dy))
+  }
+  render()
+}
+board.onlostpointercapture = event => {
+  if (drag?.id === event.pointerId) {
+    drag = null
+    save()
+  }
+}
+document.onkeydown = event => {
+  if (!selected || drag) return
+  if (event.key === 'Delete' || event.key === 'Backspace') remove.click()
+  else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') copy.click()
+  else return
+  event.preventDefault()
+}
+render()
+</script>
+</html>
