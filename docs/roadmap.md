@@ -25,8 +25,9 @@ Live email delivery and Turnstile verification require the HTTPS deployment.
 
 ## 2. Email codes and persistent sessions
 
-- Serve `/login` with the existing Turnstile widget. Load the site key from local configuration and provide it only to the login page at runtime. Keep the widget secret on the server. The browser needs the public site key to render the challenge.
-- On `POST /auth/code`, verify a fresh token with [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/). Require success, action `auth_code` and the hostname from `PUBLIC_ORIGIN`. Reject timeouts and failures. Reset the widget for retries and resends.
+- [ ] Make Turnstile optional for self-hosted instances. Disable it when both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` are absent or blank in `.env`. Reject incomplete configurations at startup when only one key is set.
+- With Turnstile disabled, omit the widget and Cloudflare scripts from `/login` and accept email code requests without a CAPTCHA token. Keep email verification and rate limits active.
+- With both keys set, provide the public site key only to `/login` and keep the secret on the server. On `POST /auth/code`, verify a fresh token with [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/). Require success, action `auth_code` and the hostname from `PUBLIC_ORIGIN`. Reject timeouts and failures. Reset the widget for retries and resends.
 - Generate a random six-digit code with leading zeroes allowed. Store a keyed digest bound to the email and challenge ID. Bind the challenge to the requesting browser with a short-lived HttpOnly cookie. Expire codes after 10 minutes or five failed attempts. Invalidate the previous code on resend.
 - Limit requests to three per email and ten per IP per 15 minutes with a 60-second resend delay. Limit verification to 30 attempts per IP per 15 minutes. Give new and returning users the same request response.
 - Send through authenticated SMTP with verified TLS, bounded concurrency and timeouts. Use a consistent sender and a subject such as “Your Just Board sign-in code is 123456”. Place the code on its own line near the start of both plain-text and HTML parts. Include expiry and instructions for unsolicited messages. Configure SPF, DKIM and DMARC and disable tracking.
@@ -57,7 +58,8 @@ Live email delivery and Turnstile verification require the HTTPS deployment.
 
 - Gate private routes and editor assets by session. Use parameterized SQL, bounded request bodies, strict decoding, escaped templates and DOM text APIs. Reject email control characters and use fixed mail headers and the configured origin for links.
 - Require same-origin mutations and session-bound CSRF tokens for authenticated writes. Use the connection peer for IP limits and ignore forwarded headers. Behind Nginx, clients share the proxy limit. Rate-limit invitations by sender and recipient. Keep credentials, tokens and email addresses out of logs.
-- Apply private response cache restrictions with `no-store`, a restrictive content security policy and `same-origin` referrer policy. Allow Cloudflare scripts and frames only on login.
+- Apply private response cache restrictions with `no-store`, a restrictive content security policy and `same-origin` referrer policy. Allow Cloudflare scripts and frames only on login when Turnstile is enabled.
+- Test sign-in with both keys omitted and with both blank. Verify that either key alone prevents startup. Update the environment template and self-hosting guide to describe both modes.
 - Test code expiry, resend, concurrent redemption, guess limits, delivery failures and session persistence. Test wrong recipients, revoked invitations, overlapping grants, viewer writes, direct ID access, injection, CSRF and spoofed proxy headers.
 - Exercise two browsers editing one drawing, including notes, curved links, offline recovery, conflicts, logout and revocation. Verify the configured HTTPS deployment accepts a fresh real Turnstile token and rejects replay. Live verification requires the widget secret and public hostname.
 - Run `go test -race ./...`, `go vet ./...` and `make build`. Restart the service and verify changed behavior in a browser. Commit each verified step separately on `dev`.
