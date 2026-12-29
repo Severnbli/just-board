@@ -179,9 +179,9 @@
 </style>
 <main aria-label="Whiteboard"><div id="scene"></div></main>
 <nav aria-label="Whiteboard tools">
-  <button id="circle" title="Circle"><i></i><span>Circle</span></button>
-  <button id="square" title="Square"><i></i><span>Square</span></button>
-  <button id="link" title="Link" aria-pressed="false">
+  <button id="circle" title="Circle (1)" aria-keyshortcuts="1"><i></i><span>Circle</span></button>
+  <button id="square" title="Square (2)" aria-keyshortcuts="2"><i></i><span>Square</span></button>
+  <button id="link" title="Link (3)" aria-keyshortcuts="3" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="5" cy="17" r="3"/>
       <circle cx="19" cy="7" r="3"/>
@@ -819,11 +819,16 @@ board.onlostpointercapture = event => {
     drag = null
   }
 }
+const toolShortcuts = { '1': 'circle', '2': 'square', '3': 'link' }
 document.onkeydown = event => {
   if (drag) return
   const shortcut = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
-  if (key === 'escape') {
+  if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
+    menu.hidden = true
+    if (!event.repeat) document.getElementById(toolShortcuts[key]).click()
+  }
+  else if (key === 'escape') {
     menu.hidden = true
     if (board.classList.contains('linking')) {
       selected = []
