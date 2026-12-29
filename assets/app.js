@@ -325,15 +325,15 @@ function positionLinkTools() {
   position(linkTools, view.x + x * view.scale, view.y + y * view.scale)
 }
 
-// A cubic stays outside a convex figure when all four points lie on
-// the outward side of a supporting line through the attached endpoint.
-function bendLimit(endpoint, anchor, other, near, far, side) {
-  if (!endpoint.id) return Infinity
+const maxNormalAngle = Math.PI / 3
+
+function angleFromNormal(endpoint, anchor, target) {
+  if (!endpoint.id) return 0
   const shape = shapes.find(item => item.id === endpoint.id)
   const nx = anchor.x - shape.x - shape.size / 2
   const ny = anchor.y - shape.y - shape.size / 2
-  const dx = other.x - anchor.x
-  const dy = other.y - anchor.y
+  const dx = target.x - anchor.x
+  const dy = target.y - anchor.y
   let forward = dx * nx + dy * ny
   let sideways = dx * ny - dy * nx
   if (shape.type === 'square') {
@@ -342,14 +342,18 @@ function bendLimit(endpoint, anchor, other, near, far, side) {
     forward = horizontal ? dx * nx : dy * ny
     sideways = horizontal ? -dy * nx : dx * ny
   }
-  if (forward <= 0) return 0
-  // Measure the chord from the outward normal, turning toward the handle.
-  // A 60° limit from the normal leaves at least 30° from the surface.
-  const angle = Math.atan2(-side * sideways, forward)
-  const room = Math.PI / 3 - angle
-  if (room <= 0 || angle < -Math.PI / 3) return 0
+  return Math.atan2(-sideways, forward)
+}
+
+// Keep all four points on the outward side of the supporting line.
+function bendLimit(endpoint, anchor, other, near, far, side) {
+  if (!endpoint.id) return Infinity
+  const angle = side * angleFromNormal(endpoint, anchor, other)
+  // 60° from the normal leaves at least 30° from the surface.
+  const room = maxNormalAngle - angle
+  if (room <= 0 || angle < -maxNormalAngle) return 0
   const tangentLimit = room >= Math.PI / 2 ? Infinity : near.x * Math.tan(room)
-  const farLimit = side * sideways > 0 ? forward * (1 - far.x) / Math.abs(sideways) : Infinity
+  const farLimit = angle < 0 ? (1 - far.x) / Math.tan(-angle) : Infinity
   return Math.min(tangentLimit, farLimit)
 }
 
@@ -376,11 +380,33 @@ function applyBend(link, bend) {
   return false
 }
 
+function resetCurve(link) {
+  nearestBorders(link.from, link.to)
+  delete link.startControl
+  delete link.endControl
+}
+
 function randomizeCurve(link) {
   const bend = randomBend()
   if (applyBend(link, bend)) return
-  nearestBorders(link.from, link.to)
+  resetCurve(link)
   applyBend(link, bend)
+}
+
+function repairMovedLinks() {
+  const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
+  if (!ids.size) return
+  for (const link of shapes) {
+    if (link.type !== 'link' || (!ids.has(link.from.id) && !ids.has(link.to.id))) continue
+    const from = resolvePoint(link.from)
+    const to = resolvePoint(link.to)
+    const [a, b] = controls(link, from, to)
+    const angle = Math.max(Math.abs(angleFromNormal(link.from, from, a)),
+      Math.abs(angleFromNormal(link.to, to, b)))
+    if (angle <= maxNormalAngle + 1e-9) continue
+    resetCurve(link)
+    applyBend(link, randomBend())
+  }
 }
 
 function updateCurve(randomize) {
@@ -389,9 +415,7 @@ function updateCurve(randomize) {
   if (randomize) {
     randomizeCurve(link)
   } else {
-    nearestBorders(link.from, link.to)
-    delete link.startControl
-    delete link.endControl
+    resetCurve(link)
   }
   render()
   save()
@@ -508,6 +532,7 @@ function applyProperty(input) {
       const extent = name === 'x' ? bounds.width : bounds.height
       const offset = value - start - (selected.length > 1 ? extent / 2 : 0)
       for (const shape of figures) shape[name] += offset
+      if (!adjustment) repairMovedLinks()
     } else {
       const extent = name === 'height' ? bounds.height : bounds.width
       resizeSelection(bounds, selected, value / extent)
@@ -592,6 +617,10 @@ function finishAdjustment(cancel) {
     })
     render()
   } else if (moved) {
+    if (['x', 'y'].includes(input.name)) {
+      repairMovedLinks()
+      render()
+    }
     save()
   } else if (!cancel) {
     input.focus()
@@ -958,6 +987,7 @@ board.onpointermove = event => {
       shape.x = initial.x + dx / view.scale
       shape.y = initial.y + dy / view.scale
     })
+    if (drag.initialShape.type !== 'link') repairMovedLinks()
   }
   render()
 }
