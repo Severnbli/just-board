@@ -118,7 +118,8 @@
     -webkit-box-orient: vertical;
   }
   .square { background: #ffe2ac; border-color: #b77824 }
-  .selected { outline: 2px solid #3658e4; outline-offset: 4px }
+  .selected, .linked { outline: 2px solid #3658e4; outline-offset: 4px }
+  .linked { outline-style: dashed }
   .connector {
     position: absolute;
     overflow: visible;

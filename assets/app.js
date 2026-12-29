@@ -550,6 +550,12 @@ function render() {
   renderInspector()
   scene.replaceChildren()
   renderLinks()
+  const linkedIds = new Set()
+  for (const link of selected) {
+    if (link.type !== 'link') continue
+    if (link.from.id) linkedIds.add(link.from.id)
+    if (link.to.id) linkedIds.add(link.to.id)
+  }
   for (const shape of shapes) {
     if (shape.type === 'link') continue
     const element = document.createElement('div')
@@ -566,6 +572,7 @@ function render() {
     element.oncontextmenu = event => openMenu(event, shape)
     scene.append(element)
     if (selected.includes(shape)) element.classList.add('selected')
+    else if (linkedIds.has(shape.id)) element.classList.add('linked')
   }
   if (selected.length && selected[0].type !== 'link' && document.querySelector('#move').ariaPressed === 'true') {
     const bounds = selectionBounds()
