@@ -52,6 +52,13 @@
     padding-block: 5px;
   }
   nav kbd { grid-column: 1 / -1; text-align: center }
+  nav > button[aria-haspopup="true"]::after {
+    content: "";
+    grid-area: 1 / 3;
+    border: 4px solid transparent;
+    border-top-color: currentColor;
+    border-bottom: 0;
+  }
   .toolsDivider { border-left: 1px solid #dfe4ea }
   .scale { display: flex; border-left: 1px solid #dfe4ea; padding-left: 4px }
   .scale button { padding-inline: 6px }
@@ -239,6 +246,10 @@
   @media (max-width: 790px) {
     nav button { padding: 6px }
     nav > button { grid-template-columns: 18px }
+    nav > button[aria-haspopup="true"]::after {
+      grid-column: 2;
+      border-inline-width: 3px;
+    }
     nav button:not(#zoom) span {
       position: absolute;
       clip-path: inset(50%);
@@ -251,5 +262,6 @@
     .scale button { padding-inline: 4px }
   }
   @media (max-width: 360px) {
+    nav { gap: 0 }
     nav button { padding-inline: 2px }
   }
