@@ -1,3 +1,4 @@
 /assets/board.wasm
 /assets/wasm_exec.js
 /just-board
+/.env
