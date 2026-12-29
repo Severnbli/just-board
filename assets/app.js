@@ -109,7 +109,31 @@ function updateView() {
   zoomIn.disabled = view.scale >= 4
 }
 
+const focusDuration = 300
+let focusFrame
+
+function animateFocus(target) {
+  cancelAnimationFrame(focusFrame)
+  const start = {...view}
+  const started = performance.now()
+  function frame(now) {
+    const progress = Math.max(0, (now - started) / focusDuration)
+    if (progress >= 1) {
+      Object.assign(view, target)
+    } else {
+      const eased = progress * progress * (3 - 2 * progress)
+      view.x = start.x + (target.x - start.x) * eased
+      view.y = start.y + (target.y - start.y) * eased
+      view.scale = start.scale + (target.scale - start.scale) * eased
+      focusFrame = requestAnimationFrame(frame)
+    }
+    updateView()
+  }
+  focusFrame = requestAnimationFrame(frame)
+}
+
 function scaleAt(scale, x, y) {
+  cancelAnimationFrame(focusFrame)
   const ratio = scale / view.scale
   view.x = x - (x - view.x) * ratio
   view.y = y - (y - view.y) * ratio
@@ -133,10 +157,11 @@ function focusContent(selectionOnly) {
   }
   const fit = Math.min(innerWidth * 0.8 / (right - left), innerHeight * 0.8 / (bottom - top))
   const scale = Math.max(0.2, Math.min(4, view.scale * fit))
-  view.x = innerWidth / 2 - ((left + right) / 2 - view.x) * scale / view.scale
-  view.y = innerHeight / 2 - ((top + bottom) / 2 - view.y) * scale / view.scale
-  view.scale = scale
-  updateView()
+  animateFocus({
+    x: innerWidth / 2 - ((left + right) / 2 - view.x) * scale / view.scale,
+    y: innerHeight / 2 - ((top + bottom) / 2 - view.y) * scale / view.scale,
+    scale
+  })
 }
 
 focusAll.onclick = () => focusContent(false)
@@ -144,9 +169,11 @@ focusSelection.onclick = () => focusContent(true)
 goToCursor.onclick = () => {
   const point = menu.hidden ? cursor : menuPoint
   menu.hidden = true
-  view.x += innerWidth / 2 - point.x
-  view.y += innerHeight / 2 - point.y
-  updateView()
+  animateFocus({
+    x: view.x + innerWidth / 2 - point.x,
+    y: view.y + innerHeight / 2 - point.y,
+    scale: view.scale
+  })
 }
 
 function stepZoom(direction, x = innerWidth / 2, y = innerHeight / 2) {
@@ -897,6 +924,7 @@ function moveEndpoint(point, dx, dy) {
 function start(event, shape, resize) {
   event.stopPropagation()
   if (drag || ![0, 1].includes(event.button)) return
+  cancelAnimationFrame(focusFrame)
   document.querySelector('#titleInput')?.blur()
   event.preventDefault()
   const pan = event.button === 1 || board.classList.contains('pan')
