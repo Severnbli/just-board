@@ -173,6 +173,7 @@ let selected
 let drag
 let clipboard
 let menuPoint
+let lastClick
 
 try {
   shapes = JSON.parse(localStorage.getItem(key)) || []
@@ -335,6 +336,7 @@ function start(event, shape, resize) {
   if (drag || ![0, 1].includes(event.button)) return
   event.preventDefault()
   const pan = event.button === 1 || board.classList.contains('pan')
+  if (pan || resize || !shape) lastClick = null
   if (!pan) selected = shape
   if (!pan && !shape) {
     render()
@@ -369,6 +371,21 @@ board.onpointermove = event => {
     selected.y = y + dy / view.scale
   }
   render()
+}
+board.onpointerup = event => {
+  if (drag?.id !== event.pointerId || drag.pan || drag.resize) return
+  const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
+  if (distance > 4) {
+    lastClick = null
+    return
+  }
+  // Pointer capture and rendering replace the original click target.
+  if (lastClick?.shape === selected && event.timeStamp - lastClick.time < 500) {
+    lastClick = null
+    setTitle.click()
+  } else {
+    lastClick = { shape: selected, time: event.timeStamp }
+  }
 }
 board.onlostpointercapture = event => {
   if (drag?.id === event.pointerId) {
