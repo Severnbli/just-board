@@ -1,0 +1,50 @@
+# Editor controls
+
+Use this reference when changing input handling or testing the editor. The toolbar and menu labels live in [index.html](../index.html). The event handlers, including `toolShortcuts` and `document.onkeydown`, live in [app.js](../assets/app.js).
+
+## Tools
+
+| Key | Tool | Pointer action |
+| --- | --- | --- |
+| 1 | Circle | Place a circle centered on the pointer. |
+| 2 | Square | Place a square centered on the pointer. |
+| 3 | Link | Click two figures to connect them. |
+| Q | Select | Click a shape or drag a selection box. |
+| W | Move | Drag a shape, selection or link. |
+| E | Pan | Drag the board. |
+
+## Shapes and selection
+
+Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
+
+While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels, converted to board units at the current zoom.
+
+Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or left-drag a box around shapes. The box selects any shape whose bounds it touches. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
+
+## Inspector and titles
+
+- Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
+- The inspector edits title, font size, position and size. X and Y refer to the upper-left corner of a single shape or the center of the group bounds. Editing group width or height scales the group proportionally.
+- Drag a numeric field horizontally to adjust it. At a horizontal screen edge, drag vertically to continue. Each pixel changes the value by 1, or by 0.1 with Shift and 0.01 with Ctrl. Escape cancels the drag.
+- Editing fields capture keystrokes so typing shortcut letters stays local to the field.
+
+## Links
+
+Choose Link and click two figures to draw a straight link between the closest points on their borders. In Move, drag the line to slide both endpoints along their borders and randomize the curve once per drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Select the link and drag either white endpoint with a blue border along a border or onto another figure. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. Moving a figure reconnects and randomizes any link that falls below the 30° minimum. The new endpoints follow the direction between the figure centers. Select a link and click the reset arrow to straighten it and reconnect the nearest borders, or the die to place the control points on opposite sides of the link. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link.
+
+## View and focus
+
+Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading resets the view.
+
+Press Z to fit the whole drawing or X to fit the selection. Press C to center the view on the cursor at the current zoom. Go to Cursor in the right-click menu centers the spot you right-clicked.
+
+Z and X fit the rendered bounds of shapes and link paths with a 10% margin on each side, subject to the zoom limits. An empty target leaves the view in place. With the menu open, C uses the original right-click coordinates.
+
+## Menu, clipboard and history
+
+Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click for Undo, Redo, Select All, Go to Cursor, Copy, Paste and Delete. Use Ctrl+Z, Ctrl+Shift+Z and Ctrl+A for the first three commands. Reloading clears history.
+
+- Right-click a selected item to keep the selection, another item to select it alone, or empty space to clear the selection.
+- Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied shape on the right-click point.
+- Backspace also deletes the selection. Deleting a figure removes its attached links.
+- Ctrl and Command both work for keyboard shortcuts handled by the editor. Escape closes the menu.
