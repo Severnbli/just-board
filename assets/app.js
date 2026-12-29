@@ -28,6 +28,7 @@ const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
 const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
 const viewKey = 'view:' + key
+const toolKey = 'tool:' + key
 let shapes = []
 let selected = []
 let drag
@@ -52,8 +53,11 @@ try {
 window.addEventListener('pagehide', () => {
   try {
     sessionStorage.setItem(viewKey, JSON.stringify(view))
+    const mode = drag?.previousMode || drag?.previousTool || document.querySelector('nav [aria-pressed="true"]').id
+    const tool = preview ? (preview.classList.contains('circle') ? 'circle' : 'square') : mode
+    sessionStorage.setItem(toolKey, JSON.stringify({ tool, variant: linkButton.dataset.variant }))
   } catch {
-    // The view is optional when browser storage is unavailable.
+    // View and tool persistence are optional when browser storage is unavailable.
   }
 })
 
@@ -235,13 +239,16 @@ linkButton.oncontextmenu = event => {
   position(linkVariants, Math.min(rect.left, innerWidth - linkVariants.offsetWidth), rect.bottom)
 }
 
-for (const option of linkVariants.querySelectorAll('button')) {
+const variants = linkVariants.querySelectorAll('button')
+function setLinkVariant(option) {
+  linkButton.dataset.variant = option.dataset.variant
+  for (const button of variants) button.ariaPressed = String(button === option)
+  linkButton.title = option.textContent.trim() + ' link (3)'
+}
+
+for (const option of variants) {
   option.onclick = () => {
-    linkButton.dataset.variant = option.dataset.variant
-    for (const button of linkVariants.querySelectorAll('button')) {
-      button.ariaPressed = String(button === option)
-    }
-    linkButton.title = option.textContent.trim() + ' link (3)'
+    setLinkVariant(option)
     activateMode('link')
   }
 }
@@ -1224,4 +1231,20 @@ document.onkeydown = event => {
 }
 
 
-render()
+let savedTools
+try {
+  savedTools = JSON.parse(sessionStorage.getItem(toolKey))
+} catch {
+  // Use the default tools if session storage is unavailable or invalid.
+}
+for (const option of variants) {
+  if (option.dataset.variant === savedTools?.variant) setLinkVariant(option)
+}
+const tool = savedTools?.tool
+if (tool === 'circle' || tool === 'square') {
+  document.getElementById(tool).click()
+} else if (Array.from(modes).some(button => button.id === tool)) {
+  activateMode(tool)
+} else {
+  render()
+}
