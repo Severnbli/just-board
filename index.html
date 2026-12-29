@@ -187,6 +187,26 @@
     box-shadow: 0 4px 16px #20304012;
     user-select: text;
   }
+  aside label {
+    display: block;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #536477;
+  }
+  aside input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 6px;
+    border: 1px solid #dfe4ea;
+    border-radius: 6px;
+    font: inherit;
+    color: #233344;
+    user-select: text;
+  }
+  aside input:focus { outline: 2px solid #3658e4 }
+  aside .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
   aside dl {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -269,9 +289,23 @@
 <aside aria-label="Inspector" hidden>
   <strong>Inspector</strong>
   <dl></dl>
+  <div id="properties" hidden>
+    <label>Title<input name="title" type="text"></label>
+    <div class="pair">
+      <label>X<input name="x" type="number" step="any"></label>
+      <label>Y<input name="y" type="number" step="any"></label>
+    </div>
+    <label id="singleSize">Size<input name="size" type="number" min="24" step="any"></label>
+    <div id="groupSize" hidden>
+      <div class="pair">
+        <label>Width<input name="width" type="number" min="24" step="any"></label>
+        <label>Height<input name="height" type="number" min="24" step="any"></label>
+      </div>
+    </div>
+    <label>Font size<input name="fontSize" type="number" min="1" step="any"></label>
+  </div>
 </aside>
 <menu hidden aria-label="Shape actions">
-  <button id="setTitle">Rename</button>
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
   <button id="paste">Paste <kbd>Ctrl+V</kbd></button>
   <button id="remove">Delete <kbd>Del</kbd></button>
@@ -284,7 +318,6 @@ const zoom = document.querySelector('#zoom')
 const zoomOut = document.querySelector('#out')
 const zoomIn = document.querySelector('#in')
 const view = { x: 0, y: 0, scale: 1 }
-const setTitle = document.querySelector('#setTitle')
 const copy = document.querySelector('#copy')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu')
@@ -552,6 +585,7 @@ function selectionBounds() {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
   let smallest = Infinity
   for (const shape of selected) {
+    if (shape.type === 'link') continue
     left = Math.min(left, shape.x)
     top = Math.min(top, shape.y)
     right = Math.max(right, shape.x + shape.size)
@@ -564,37 +598,109 @@ function selectionBounds() {
 const inspector = document.querySelector('aside')
 const fields = inspector.querySelector('dl')
 
-function inspectorValues(shape) {
-  const type = shape.type[0].toUpperCase() + shape.type.slice(1)
-  if (shape.type === 'link') {
-    const from = resolvePoint(shape.from)
-    const to = resolvePoint(shape.to)
-    const [start, end] = controls(shape, from, to)
-    return { Type: type, From: from, To: to, 'Control 1': start, 'Control 2': end }
-  }
-  return { Type: type, Title: shape.title || 'Untitled', X: shape.x, Y: shape.y, Size: shape.size }
+const properties = document.querySelector('#properties')
+const inputs = Object.fromEntries([...properties.querySelectorAll('input')].map(input => [input.name, input]))
+
+function fontSize(shape) {
+  return shape.fontSize ?? Math.min(16, shape.size / 6)
 }
 
-function formatField(value) {
-  if (typeof value === 'number') return String(Number(value.toFixed(2)))
-  if (typeof value === 'string') return value
-  return formatField(value.x) + ', ' + formatField(value.y)
+function rounded(value) {
+  return Number(value.toFixed(2))
+}
+
+function showField(name, value) {
+  const label = document.createElement('dt')
+  const display = document.createElement('dd')
+  label.textContent = name
+  display.textContent = value
+  fields.append(label, display)
+}
+
+function showInput(input, value) {
+  input.placeholder = value === undefined ? 'Mixed' : ''
+  input.value = typeof value === 'number' ? rounded(value) : value ?? ''
 }
 
 function renderInspector() {
   inspector.hidden = !selected.length
   fields.replaceChildren()
   if (!selected.length) return
-  const values = selected.map(inspectorValues)
-  for (const [name, value] of Object.entries(values[0])) {
-    if (!values.every(item => name in item)) continue
-    const label = document.createElement('dt')
-    const display = document.createElement('dd')
-    label.textContent = name
-    const formatted = formatField(value)
-    display.textContent = values.every(item => formatField(item[name]) === formatted) ? formatted : 'Mixed'
-    fields.append(label, display)
+  const [first] = selected
+  const group = selected.length > 1
+  const link = first.type === 'link'
+  properties.hidden = link
+  if (link) {
+    showField('Type', 'Link')
+    const from = resolvePoint(first.from)
+    const to = resolvePoint(first.to)
+    const points = [from, to, ...controls(first, from, to)]
+    points.forEach(({ x, y }, index) => {
+      showField(['From', 'To', 'Control 1', 'Control 2'][index], rounded(x) + ', ' + rounded(y))
+    })
+    return
   }
+  const figures = selected.filter(shape => shape.type !== 'link')
+  const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
+  showField('Type', type[0].toUpperCase() + type.slice(1))
+  const bounds = selectionBounds()
+  document.querySelector('#singleSize').hidden = group
+  document.querySelector('#groupSize').hidden = !group
+  showInput(inputs.x, bounds.left + (group ? bounds.width / 2 : 0))
+  showInput(inputs.y, bounds.top + (group ? bounds.height / 2 : 0))
+  showInput(inputs.size, first.size)
+  showInput(inputs.width, bounds.width)
+  showInput(inputs.height, bounds.height)
+  const title = first.title || ''
+  showInput(inputs.title, figures.every(shape => (shape.title || '') === title) ? title : undefined)
+  const font = fontSize(first)
+  showInput(inputs.fontSize, figures.every(shape => fontSize(shape) === font) ? font : undefined)
+}
+
+function resizeSelection(bounds, positions, scale) {
+  scale = Math.max(24 / bounds.smallest, scale)
+  selected.forEach((shape, index) => {
+    if (shape.type === 'link') return
+    const initial = positions[index]
+    shape.x = bounds.left + (initial.x - bounds.left) * scale
+    shape.y = bounds.top + (initial.y - bounds.top) * scale
+    shape.size = initial.size * scale
+  })
+}
+
+properties.onchange = event => {
+  const input = event.target
+  const name = input.name
+  const value = input.valueAsNumber
+  const figures = selected.filter(shape => shape.type !== 'link')
+  if (name === 'title') {
+    for (const shape of figures) shape.title = input.value.trim()
+  } else if (!Number.isFinite(value) || !input.validity.valid) {
+    renderInspector()
+    return
+  } else if (name === 'fontSize') {
+    for (const shape of figures) shape.fontSize = value
+  } else {
+    const bounds = selectionBounds()
+    if (name === 'x' || name === 'y') {
+      const start = name === 'x' ? bounds.left : bounds.top
+      const extent = name === 'x' ? bounds.width : bounds.height
+      const offset = value - start - (selected.length > 1 ? extent / 2 : 0)
+      for (const shape of figures) shape[name] += offset
+    } else {
+      const extent = name === 'height' ? bounds.height : bounds.width
+      resizeSelection(bounds, selected, value / extent)
+    }
+  }
+  render()
+  save()
+}
+
+properties.onkeydown = event => {
+  event.stopPropagation()
+  if (event.isComposing) return
+  if (event.key === 'Escape') renderInspector()
+  if (event.key === 'Enter' || event.key === 'Escape') event.target.blur()
 }
 
 function render() {
@@ -609,7 +715,7 @@ function render() {
     if (shape.title) {
       const label = document.createElement('span')
       label.textContent = element.title = shape.title
-      label.style.fontSize = Math.min(16, shape.size / 6) + 'px'
+      label.style.fontSize = fontSize(shape) + 'px'
       element.append(label)
     }
     position(element, shape.x, shape.y)
@@ -704,7 +810,6 @@ function openMenu(event, shape) {
   if (!selected.includes(shape)) selected = shape ? [shape] : []
   render()
   menuPoint = { x: event.clientX, y: event.clientY }
-  setTitle.disabled = selected.length !== 1 || shape.type === 'link'
   copy.disabled = !selected.some(item => item.type !== 'link')
   remove.disabled = !selected.length
   paste.disabled = !clipboard
@@ -719,7 +824,7 @@ document.addEventListener('pointerdown', event => {
 }, true)
 window.addEventListener('blur', () => { menu.hidden = true })
 
-setTitle.onclick = () => {
+function editTitle() {
   menu.hidden = true
   const [shape] = selected
   const input = document.createElement('input')
@@ -727,7 +832,7 @@ setTitle.onclick = () => {
   input.setAttribute('aria-label', 'Shape title')
   input.value = shape.title || ''
   input.style.width = Math.max(100 / view.scale, shape.size * 0.85) + 'px'
-  input.style.fontSize = 16 / view.scale + 'px'
+  input.style.fontSize = fontSize(shape) + 'px'
   position(input, shape.x + shape.size / 2, shape.y + shape.size / 2)
   input.onpointerdown = event => event.stopPropagation()
   input.oncontextmenu = event => event.stopPropagation()
@@ -897,14 +1002,9 @@ board.onpointermove = event => {
   }
   if (!drag.initialShape) return
   if (drag.resize) {
-    const { left, top, width, height, smallest } = drag.resize
-    const scale = Math.max(24 / smallest, 1 + (dx + dy) / ((width + height) * view.scale))
-    selected.forEach((shape, index) => {
-      const initial = drag.positions[index]
-      shape.x = left + (initial.x - left) * scale
-      shape.y = top + (initial.y - top) * scale
-      shape.size = initial.size * scale
-    })
+    const { width, height } = drag.resize
+    const scale = 1 + (dx + dy) / ((width + height) * view.scale)
+    resizeSelection(drag.resize, drag.positions, scale)
   } else {
     selected.forEach((shape, index) => {
       if (shape.type === 'link') return
@@ -931,7 +1031,7 @@ board.onpointerup = event => {
   // Pointer capture and rendering replace the original click target.
   if (lastClick?.shape === selected[0] && event.timeStamp - lastClick.time < 500) {
     lastClick = null
-    setTitle.click()
+    editTitle()
   } else {
     lastClick = { shape: selected[0], time: event.timeStamp }
   }
@@ -950,7 +1050,7 @@ board.onlostpointercapture = event => {
 }
 const toolShortcuts = { '1': 'circle', '2': 'square', '3': 'link', q: 'select', w: 'move', e: 'pan' }
 document.addEventListener('keydown', event => {
-  if (event.key === 'Tab') event.preventDefault()
+  if (event.key === 'Tab' && !properties.contains(event.target)) event.preventDefault()
 }, true)
 
 document.onkeydown = event => {
