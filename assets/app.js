@@ -179,14 +179,16 @@ function resolvePoint(point) {
   return { x: shape.x + edge.x * shape.size, y: shape.y + edge.y * shape.size }
 }
 
-function faceEachOther(from, to) {
+function faceEachOther(from, to, reconnect = false) {
   for (const [anchor, other] of [[from, to], [to, from]]) {
-    if (!anchor.id || !other.id) continue
-    if (Math.hypot(anchor.x - 0.5, anchor.y - 0.5) > 0.05) continue
+    if (!anchor.id || (!other.id && !reconnect)) continue
+    if (!reconnect && Math.hypot(anchor.x - 0.5, anchor.y - 0.5) > 0.05) continue
     const shape = shapes.find(item => item.id === anchor.id)
-    const target = shapes.find(item => item.id === other.id)
-    anchor.x = (target.x + target.size / 2 - shape.x) / shape.size
-    anchor.y = (target.y + target.size / 2 - shape.y) / shape.size
+    const target = other.id ? shapes.find(item => item.id === other.id) : other
+    const radius = (target.size || 0) / 2
+    const x = (target.x + radius - shape.x) / shape.size
+    const y = (target.y + radius - shape.y) / shape.size
+    Object.assign(anchor, borderPoint(shape, x, y))
   }
 }
 
@@ -404,7 +406,9 @@ function repairMovedLinks() {
     const angle = Math.max(Math.abs(angleFromNormal(link.from, from, a)),
       Math.abs(angleFromNormal(link.to, to, b)))
     if (angle <= maxNormalAngle + 1e-9) continue
-    resetCurve(link)
+    // Project the center-to-center direction onto the borders so diagonal
+    // movement can place a square attachment anywhere along an edge.
+    faceEachOther(link.from, link.to, true)
     applyBend(link, randomBend())
   }
 }
