@@ -191,6 +191,7 @@ function faceEachOther(from, to) {
 }
 
 function nearestBorders(from, to) {
+  if (!from.id || !to.id || from.id === to.id) return
   const first = shapes.find(shape => shape.id === from.id)
   const second = shapes.find(shape => shape.id === to.id)
   const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 })
@@ -199,6 +200,23 @@ function nearestBorders(from, to) {
     const y = (target.y - shape.y) / shape.size
     if (shape.type === 'circle') return borderPoint(shape, x, y)
     return { id: shape.id, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
+  }
+
+  if (first.type === 'square' && second.type === 'square') {
+    // Use the middle of the shared span when parallel edges face each other.
+    const target = {}
+    for (const axis of ['x', 'y']) {
+      const low = Math.max(first[axis], second[axis])
+      const high = Math.min(first[axis] + first.size, second[axis] + second.size)
+      target[axis] = (low + high) / 2
+    }
+    const a = closest(first, target)
+    const b = closest(second, target)
+    if ([a, b].every(point => point.x === 0 || point.x === 1 || point.y === 0 || point.y === 1)) {
+      Object.assign(from, a)
+      Object.assign(to, b)
+      return
+    }
   }
 
   // Project onto squares first so a circle faces the nearest edge or corner.
@@ -307,18 +325,61 @@ function positionLinkTools() {
   position(linkTools, view.x + x * view.scale, view.y + y * view.scale)
 }
 
-function randomControl() {
+// A cubic stays outside a convex figure when all four points lie on
+// the outward side of a supporting line through the attached endpoint.
+function bendLimit(endpoint, anchor, other, near, far) {
+  if (!endpoint.id) return Infinity
+  const shape = shapes.find(item => item.id === endpoint.id)
+  const nx = anchor.x - shape.x - shape.size / 2
+  const ny = anchor.y - shape.y - shape.size / 2
+  const dx = other.x - anchor.x
+  const dy = other.y - anchor.y
+  let forward = dx * nx + dy * ny
+  let sideways = dx * ny - dy * nx
+  if (shape.type === 'square') {
+    const corner = Math.abs(Math.abs(nx) - Math.abs(ny)) < 1e-8 * shape.size
+    const horizontal = corner ? dx * nx >= dy * ny : Math.abs(nx) > Math.abs(ny)
+    forward = horizontal ? dx * nx : dy * ny
+    sideways = horizontal ? -dy * nx : dx * ny
+  }
+  if (forward <= 0) return 0
+  // Both handles use the same local sign, since their axes point toward each other.
+  const limit = sideways * near.y < 0 ? near.x : 1 - far.x
+  return forward * limit / Math.abs(sideways)
+}
+
+function randomizeCurve(link) {
   const side = Math.random() < 0.5 ? -1 : 1
-  return { x: 0.15 + Math.random() * 0.35, y: side * (0.15 + Math.random() * 0.4) }
+  const randomControl = () => ({
+    x: 0.2 + Math.random() * 0.25,
+    y: side * (0.12 + Math.random() * 0.28)
+  })
+  const start = randomControl()
+  const end = randomControl()
+  const from = resolvePoint(link.from)
+  const to = resolvePoint(link.to)
+  const limit = Math.min(
+    bendLimit(link.from, from, to, start, end),
+    bendLimit(link.to, to, from, end, start)
+  )
+  if (limit < 0.05) {
+    // An attachment facing away from the other figure needs a new anchor.
+    nearestBorders(link.from, link.to)
+  } else {
+    start.y = side * Math.min(Math.abs(start.y), limit)
+    end.y = side * Math.min(Math.abs(end.y), limit)
+  }
+  link.startControl = start
+  link.endControl = end
 }
 
 function updateCurve(randomize) {
   const [link] = selected
   if (drag || preview || linkTools.hidden) return
   if (randomize) {
-    link.startControl = randomControl()
-    link.endControl = randomControl()
+    randomizeCurve(link)
   } else {
+    nearestBorders(link.from, link.to)
     delete link.startControl
     delete link.endControl
   }
