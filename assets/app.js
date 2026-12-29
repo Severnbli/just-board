@@ -16,6 +16,8 @@ const undo = document.querySelector('#undo')
 const redo = document.querySelector('#redo')
 const selectAll = document.querySelector('#selectAll')
 const goToCursor = document.querySelector('#goToCursor')
+const focusAll = document.querySelector('#focusAll')
+const focusSelection = document.querySelector('#focusSelection')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu')
 const remove = document.querySelector('#remove')
@@ -116,6 +118,8 @@ function scaleAt(scale, x, y) {
 }
 
 function focusContent(selectionOnly) {
+  if (drag || adjustment) return
+  menu.hidden = true
   const targets = scene.querySelectorAll(selectionOnly ? '.shape.selected, .connector.selected' : '.shape, .connector')
   if (!targets.length) return
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
@@ -135,6 +139,8 @@ function focusContent(selectionOnly) {
   updateView()
 }
 
+focusAll.onclick = () => focusContent(false)
+focusSelection.onclick = () => focusContent(true)
 goToCursor.onclick = () => {
   const point = menu.hidden ? cursor : menuPoint
   menu.hidden = true
@@ -674,6 +680,8 @@ properties.onkeydown = event => {
 }
 
 function render() {
+  focusAll.disabled = !shapes.length
+  focusSelection.disabled = !selected.length
   copy.disabled = !selected.some(item => item.type !== 'link')
   remove.disabled = !selected.length
   renderInspector()
@@ -1076,11 +1084,9 @@ document.onkeydown = event => {
   else if (shortcut && !event.altKey && !event.shiftKey && key === 'a') selectAll.click()
   else if (!shortcut && !event.altKey && !event.shiftKey && ['z', 'x', 'c'].includes(key)) {
     if (event.repeat) return
-    if (key === 'c') goToCursor.click()
-    else {
-      menu.hidden = true
-      focusContent(key === 'x')
-    }
+    if (key === 'z') focusAll.click()
+    else if (key === 'x') focusSelection.click()
+    else goToCursor.click()
   }
   else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
     menu.hidden = true

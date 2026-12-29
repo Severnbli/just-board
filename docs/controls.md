@@ -36,7 +36,7 @@ Choose Link and click two figures to draw a straight link between the closest po
 
 Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading resets the view.
 
-Press Z to fit the whole drawing or X to fit the selection. Press C to center the view on the cursor at the current zoom. Go to Cursor in the right-click menu centers the spot you right-clicked.
+Use All (Z) or Selection (X) in the toolbar to fit the whole drawing or the selection. Press C to center the view on the cursor at the current zoom. Go to Cursor in the right-click menu centers the spot you right-clicked.
 
 Z and X fit the rendered bounds of shapes and link paths with a 10% margin on each side, subject to the zoom limits. An empty target leaves the view in place. With the menu open, C uses the original right-click coordinates.
 

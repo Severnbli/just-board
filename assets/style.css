@@ -227,12 +227,12 @@
   }
   aside header span { color: #536477; font-size: 13px }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
-  @media (max-width: 740px) {
+  @media (max-width: 950px) {
     button { padding: 7px; font-size: 12px }
     #zoom { min-width: 72px }
     nav button { gap: 4px }
   }
-  @media (max-width: 610px) {
+  @media (max-width: 790px) {
     nav button { padding: 6px }
     nav > button { grid-template-columns: 18px }
     nav button:not(#zoom) span {
@@ -240,9 +240,12 @@
       clip-path: inset(50%);
     }
   }
-  @media (max-width: 400px) {
+  @media (max-width: 480px) {
     nav { gap: 1px; padding: 4px }
     nav button { padding: 4px; gap: 2px }
     #zoom { min-width: 52px }
     .scale button { padding-inline: 4px }
+  }
+  @media (max-width: 360px) {
+    nav button { padding-inline: 2px }
   }
