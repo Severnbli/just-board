@@ -173,6 +173,31 @@
     transform: translate(-50%, -50%);
     cursor: nwse-resize;
   }
+  aside {
+    position: fixed;
+    top: 84px;
+    right: 12px;
+    width: min(200px, 42vw);
+    max-height: calc(100vh - 124px);
+    overflow: auto;
+    padding: 14px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #20304012;
+    user-select: text;
+  }
+  aside dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 9px;
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid #dfe4ea;
+    font-size: 13px;
+  }
+  aside dt { color: #536477 }
+  aside dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
   @media (max-width: 740px) {
     button { padding: 7px; font-size: 12px }
@@ -241,6 +266,10 @@
     </button>
   </div>
 </nav>
+<aside aria-label="Inspector" hidden>
+  <strong>Inspector</strong>
+  <dl></dl>
+</aside>
 <menu hidden aria-label="Shape actions">
   <button id="setTitle">Rename</button>
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
@@ -532,7 +561,44 @@ function selectionBounds() {
   return { left, top, width: right - left, height: bottom - top, smallest }
 }
 
+const inspector = document.querySelector('aside')
+const fields = inspector.querySelector('dl')
+
+function inspectorValues(shape) {
+  const type = shape.type[0].toUpperCase() + shape.type.slice(1)
+  if (shape.type === 'link') {
+    const from = resolvePoint(shape.from)
+    const to = resolvePoint(shape.to)
+    const [start, end] = controls(shape, from, to)
+    return { Type: type, From: from, To: to, 'Control 1': start, 'Control 2': end }
+  }
+  return { Type: type, Title: shape.title || 'Untitled', X: shape.x, Y: shape.y, Size: shape.size }
+}
+
+function formatField(value) {
+  if (typeof value === 'number') return String(Number(value.toFixed(2)))
+  if (typeof value === 'string') return value
+  return formatField(value.x) + ', ' + formatField(value.y)
+}
+
+function renderInspector() {
+  inspector.hidden = !selected.length
+  fields.replaceChildren()
+  if (!selected.length) return
+  const values = selected.map(inspectorValues)
+  for (const [name, value] of Object.entries(values[0])) {
+    if (!values.every(item => name in item)) continue
+    const label = document.createElement('dt')
+    const display = document.createElement('dd')
+    label.textContent = name
+    const formatted = formatField(value)
+    display.textContent = values.every(item => formatField(item[name]) === formatted) ? formatted : 'Mixed'
+    fields.append(label, display)
+  }
+}
+
 function render() {
+  renderInspector()
   scene.replaceChildren()
   renderLinks()
   for (const shape of shapes) {
