@@ -49,7 +49,7 @@ The preview runs the current editor. Email delivery and Turnstile verification d
 ## Security and release checks
 
 - Gate private routes and editor assets by session. Use parameterized SQL, bounded request bodies, strict decoding, escaped templates and DOM text APIs. Reject email control characters and use fixed mail headers and the configured origin for links.
-- Require same-origin mutations and session-bound CSRF tokens for authenticated writes. Trust forwarded addresses only from the configured proxy. Rate-limit invitations by sender and recipient. Keep credentials, tokens and email addresses out of logs.
+- Require same-origin mutations and session-bound CSRF tokens for authenticated writes. Use the connection peer for IP limits and ignore forwarded headers. Behind Nginx, clients share the proxy limit. Rate-limit invitations by sender and recipient. Keep credentials, tokens and email addresses out of logs.
 - Apply private response cache restrictions with `no-store`, a restrictive content security policy and `no-referrer`. Allow Cloudflare scripts and frames only on login.
 - Test code expiry, resend, concurrent redemption, guess limits, delivery failures and session persistence. Test wrong recipients, revoked invitations, overlapping grants, viewer writes, direct ID access, injection, CSRF and spoofed proxy headers.
 - Exercise two browsers editing one drawing, including notes, curved links, offline recovery, conflicts, logout and revocation. Verify the configured HTTPS deployment accepts a fresh real Turnstile token and rejects replay. Live verification requires the widget secret and public hostname.

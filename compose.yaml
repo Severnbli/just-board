@@ -1,6 +1,9 @@
 services:
   just-board:
     image: severnbli/just-board:latest
+    env_file: .env
+    volumes:
+      - board-data:/data
     ports:
       - "127.0.0.1:${JUST_BOARD_PORT:-8765}:8080"
     read_only: true
@@ -8,3 +11,6 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  board-data:
