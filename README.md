@@ -1,16 +1,22 @@
-# Whiteboard
+# Just Board
 
-Run `docker compose up --build -d` and open http://127.0.0.1:8765/?board=ideas. If that port is occupied, use `WHITEBOARD_PORT=8766 docker compose up --build -d`. Stop with `docker compose down`.
+Just Board is a self-hosted web app for making simple drawings with shapes and connecting lines.
 
-For local development, install Go 1.24 or later and run `make run`. Run `make test` after building. Rebuild and restart after changes to the embedded assets.
+## Self-hosting
+
+Run `docker compose up --build -d` on your server. Configure a reverse proxy on the same host to forward HTTPS requests for your domain to port 8765. Set `WHITEBOARD_PORT` when starting Compose to use a different host port.
+
+Open your domain in a browser. Use a different `board` query value for each drawing, such as `?board=ideas` or `?board=sketch`.
+
+Drawings are saved in browser storage for the current browser profile and site. Each visitor has their own copy. The server serves the app and stores no drawings.
+
+Stop the service with `docker compose down`.
+
+## Development
+
+Install Go 1.24 or later and run `make run`. Run `make test` after building. Rebuild and restart after changes to the embedded assets.
 
 The Go server embeds the HTML and assets. The browser runs the Go geometry and history code from `internal/board` through the WebAssembly bridge in `cmd/board`. Browser events, rendering and local storage use `assets/app.js`.
-
-## Outline
-
-Use [Outline's embed command](https://docs.getoutline.com/s/guide/doc/embeds-bqUBtgpqR0) and paste the full board URL including the board name. The browser must be able to reach it. For an HTTPS wiki, configure an HTTPS reverse proxy to the local Compose port and use its public HTTPS URL. Allow framing by your Outline origin. The local address works only on the machine running the board.
-
-Each viewer edits their own browser copy. Embedding the same URL does not synchronize changes across users.
 
 ## Controls
 
@@ -21,5 +27,3 @@ Choose Link and click two figures to draw a straight link between the closest po
 Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or left-drag a box around shapes. The box selects any shape whose bounds it touches. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Ctrl+wheel zooms around the pointer from 20% to 400%. Use − and + in the toolbar to zoom around the center in 10% steps. Click the percentage to reset zoom to 100%. Reloading resets the view.
 
 Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click for Undo, Redo, Select All, Copy, Paste and Delete. Use Ctrl+Z, Ctrl+Shift+Z and Ctrl+A for the first three commands. Reloading clears history.
-
-The board saves in browser local storage. Use a different `board` query value for each board. Storage depends on the browser profile, origin and embedding site. An embedded board may have separate storage from the standalone page. Changes stay on the device.

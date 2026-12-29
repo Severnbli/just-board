@@ -1,6 +1,10 @@
-# Local preview
+# Just Board
 
-After every change, refresh the local preview at http://127.0.0.1:8765/?board=ideas and verify the result. Use the existing automatic reload for HTML edits. If the server is stopped, start it with the command in README.md.
+Just Board is a self-hosted web app for simple drawings. Keep drawings in browser storage and use the server to serve the app.
+
+# Verification
+
+After changing the app, rebuild the embedded assets, restart the service and verify the affected behavior in a browser.
 
 # Inspector
 
