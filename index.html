@@ -723,10 +723,14 @@ properties.onpointerdown = event => {
   event.preventDefault()
   document.activeElement.blur()
   input.setPointerCapture(event.pointerId)
+  const bounds = selectionBounds()
+  const extent = input === inputs.height ? bounds.height :
+    input === inputs.width || input === inputs.size ? bounds.width : null
   adjustment = {
-    input, id: event.pointerId, x: event.clientX,
-    value: input.value === '' ? fontSize(selected[0]) : input.valueAsNumber,
-    minimum: input.min === '' ? -Infinity : Number(input.min),
+    input, id: event.pointerId, x: event.clientX, y: event.clientY,
+    bounds, extent,
+    value: extent ?? (input.value === '' ? fontSize(selected[0]) : input.valueAsNumber),
+    minimum: extent ? extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
     originals: selected.map(shape => ({ ...shape })),
     moved: false
   }
@@ -734,20 +738,30 @@ properties.onpointerdown = event => {
 
 properties.onpointermove = event => {
   if (adjustment?.id !== event.pointerId || event.buttons !== 1) return
-  const distance = event.clientX - adjustment.x
-  // At the window edge the cursor can stop while the mouse keeps moving.
-  const delta = distance || (event.pointerType === 'mouse' ? event.movementX : 0)
+  let delta = event.clientX - adjustment.x
+  const atEdge = event.clientX <= 1 || event.clientX >= innerWidth - 2
+  // Use vertical movement when the screen clips horizontal movement.
+  if (!delta && atEdge && event.pointerType === 'mouse') {
+    delta = adjustment.y - event.clientY || (adjustment.moved ? event.movementX : 0)
+  }
   if (!adjustment.moved) {
     if (Math.abs(delta) < 3) return
     adjustment.moved = true
     document.body.classList.add('adjusting')
   }
+  if (!delta) return
   adjustment.x = event.clientX
-  const { input, originals } = adjustment
+  adjustment.y = event.clientY
+  const { input, originals, bounds, extent } = adjustment
   const step = event.ctrlKey ? 0.01 : event.shiftKey ? 0.1 : 1
-  adjustment.value = Math.max(adjustment.minimum, rounded(adjustment.value + delta * step))
+  adjustment.value = Math.max(adjustment.minimum, adjustment.value + delta * step)
+  if (extent) {
+    resizeSelection(bounds, originals, adjustment.value / extent, selected.length > 1)
+    render()
+    return
+  }
   selected.forEach((shape, index) => Object.assign(shape, originals[index]))
-  input.value = adjustment.value
+  input.value = rounded(adjustment.value)
   applyProperty(input)
 }
 
