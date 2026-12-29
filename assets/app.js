@@ -61,6 +61,7 @@ try {
 }
 
 window.addEventListener('pagehide', () => {
+  commitInspector()
   try {
     sessionStorage.setItem(viewKey, JSON.stringify(view))
     const mode = drag?.previousMode || drag?.previousTool || document.querySelector('nav [aria-pressed="true"]').id
@@ -634,8 +635,12 @@ const figureName = document.querySelector('#figureName')
 const properties = document.querySelector('#properties')
 const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
 
-function fontSize(shape) {
-  return shape.fontSize ?? Math.min(16, shape.size / 6)
+function fontSize(shape, field = 'title') {
+  return shape[field + 'FontSize'] ?? shape.fontSize ?? Math.min(16, shape.size / 6)
+}
+
+function commitInspector() {
+  if (properties.contains(document.activeElement)) document.activeElement.blur()
 }
 
 function rounded(value) {
@@ -673,11 +678,13 @@ function renderInspector() {
   showInput(inputs.height, bounds.height)
   const title = first.title || ''
   showInput(inputs.title, figures.every(shape => (shape.title || '') === title) ? title : undefined)
-  inputs.description.parentElement.hidden = !figures.every(shape => shape.variant === 'note')
+  inputs.description.closest('.textFields').hidden = !figures.every(shape => shape.variant === 'note')
   const description = first.description || ''
   showInput(inputs.description, figures.every(shape => (shape.description || '') === description) ? description : undefined)
-  const font = fontSize(first)
-  showInput(inputs.fontSize, figures.every(shape => fontSize(shape) === font) ? font : undefined)
+  for (const field of ['title', 'description']) {
+    const font = fontSize(first, field)
+    showInput(inputs[field + 'FontSize'], figures.every(shape => fontSize(shape, field) === font) ? font : undefined)
+  }
   inputs.roundness.parentElement.hidden = type !== 'square'
   const roundness = first.roundness ?? 0
   showInput(inputs.roundness, figures.every(shape => (shape.roundness ?? 0) === roundness) ? roundness : undefined)
@@ -696,7 +703,7 @@ function applyProperty(input) {
   } else if (!Number.isFinite(value) || !input.validity.valid) {
     renderInspector()
     return
-  } else if (name === 'fontSize' || name === 'roundness') {
+  } else if (name.endsWith('FontSize') || name === 'roundness') {
     for (const shape of figures) shape[name] = value
   } else {
     const bounds = selectionBounds()
@@ -730,7 +737,8 @@ properties.onpointerdown = event => {
   const bounds = selectionBounds()
   const extent = input === inputs.height ? bounds.height :
     input === inputs.width || input === inputs.size ? bounds.width : null
-  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0])
+  const field = input === inputs.descriptionFontSize ? 'description' : 'title'
+  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0], field)
   adjustment = {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
@@ -843,9 +851,9 @@ function render() {
     if (shape.roundness) element.style.borderRadius = shape.roundness / 2 + '%'
     if (shape.variant === 'note') {
       element.classList.add('note')
-      element.style.fontSize = fontSize(shape) + 'px'
       for (const field of ['title', 'description']) {
         const label = document.createElement('span')
+        label.style.fontSize = fontSize(shape, field) + 'px'
         label.textContent = shape[field] || ''
         element.append(label)
       }
@@ -969,6 +977,7 @@ function openMenu(event, shape) {
 
 board.oncontextmenu = event => openMenu(event, null)
 document.addEventListener('pointerdown', event => {
+  if (!properties.contains(event.target)) commitInspector()
   if (!event.target.closest('menu[id$=Variants]')) closeVariants()
   if (!menu.contains(event.target)) menu.hidden = true
 }, true)
@@ -989,7 +998,7 @@ function editText(event) {
   input.setAttribute('aria-label', 'Shape ' + field)
   input.value = shape[field] || ''
   input.style.width = Math.max(100 / view.scale, shape.size * 0.85) + 'px'
-  input.style.fontSize = fontSize(shape) + 'px'
+  input.style.fontSize = fontSize(shape, field) + 'px'
   const center = note ? (description ? 0.65 : 0.15) : 0.5
   if (description) input.style.height = Math.max(50 / view.scale, shape.size * 0.6) + 'px'
   position(input, shape.x + shape.size / 2, shape.y + shape.size * center)

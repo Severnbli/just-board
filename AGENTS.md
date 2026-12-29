@@ -39,6 +39,7 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 
 ## Inspector and titles
 
+- Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
 - The inspector edits title, font size, position and size. X and Y refer to the upper-left corner of a single shape or the center of the group bounds. X increases to the right and Y increases upward. Editing group width or height scales the group proportionally.
