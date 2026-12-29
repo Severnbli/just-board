@@ -7,7 +7,7 @@
 <main aria-label="Just Board">
   <div id="scene"></div>
   <div id="linkTools" hidden>
-    <button id="resetCurve" title="Reset link curve" aria-label="Reset link curve">
+    <button id="resetCurve" title="Reset link" aria-label="Reset link">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>
       </svg>
@@ -23,11 +23,12 @@
 <nav aria-label="Just Board tools">
   <button id="circle" title="Circle (1)" aria-keyshortcuts="1"><i></i><span>Circle</span><kbd>1</kbd></button>
   <button id="square" title="Square (2)" aria-keyshortcuts="2"><i></i><span>Square</span><kbd>2</kbd></button>
-  <button id="link" title="Link (3)" aria-keyshortcuts="3" aria-pressed="false">
+  <button id="link" data-variant="curved" title="Curved link (3)" aria-haspopup="true" aria-expanded="false" aria-keyshortcuts="3" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="5" cy="17" r="3"/>
       <circle cx="19" cy="7" r="3"/>
-      <path d="M7.5 15.2 16.5 8.8"/>
+      <path class="curved" d="M7.5 15.2 C18 22 6 2 16.5 8.8"/>
+      <path class="simple" d="M7.5 15.2 16.5 8.8"/>
     </svg>
     <span>Link</span><kbd>3</kbd>
   </button>
@@ -100,6 +101,10 @@
     </div>
   </div>
 </aside>
+<menu id="linkVariants" hidden aria-label="Link variants">
+  <button data-variant="simple" aria-pressed="false">Simple</button>
+  <button data-variant="curved" aria-pressed="true">Curved</button>
+</menu>
 <menu hidden aria-label="Shape actions">
   <button id="undo" disabled>Undo <kbd>Ctrl+Z</kbd></button>
   <button id="redo" disabled>Redo <kbd>Ctrl+Shift+Z</kbd></button>

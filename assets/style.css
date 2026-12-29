@@ -64,6 +64,9 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  #link[data-variant="simple"] .curved,
+  #link[data-variant="curved"] .simple,
+  #randomCurve[hidden] { display: none }
   button:disabled { opacity: .4; cursor: default }
   button i { width: 14px; height: 14px; border: 2px solid currentColor }
   #circle i, .circle { border-radius: 50% }

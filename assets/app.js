@@ -19,7 +19,10 @@ const goToCursor = document.querySelector('#goToCursor')
 const focusAll = document.querySelector('#focusAll')
 const focusSelection = document.querySelector('#focusSelection')
 const paste = document.querySelector('#paste')
-const menu = document.querySelector('menu')
+const menu = document.querySelector('menu[aria-label="Shape actions"]')
+const linkButton = document.querySelector('#link')
+const linkVariants = document.querySelector('#linkVariants')
+const randomCurve = document.querySelector('#randomCurve')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
 const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
@@ -217,7 +220,33 @@ function showMode(id) {
   for (const mode of modes) mode.setAttribute('aria-pressed', mode.id === id)
 }
 
+function closeVariants() {
+  linkVariants.hidden = true
+  linkButton.ariaExpanded = 'false'
+}
+
+linkButton.oncontextmenu = event => {
+  event.preventDefault()
+  menu.hidden = true
+  linkVariants.hidden = false
+  linkButton.ariaExpanded = 'true'
+  const rect = linkButton.getBoundingClientRect()
+  position(linkVariants, Math.min(rect.left, innerWidth - linkVariants.offsetWidth), rect.bottom)
+}
+
+for (const option of linkVariants.querySelectorAll('button')) {
+  option.onclick = () => {
+    linkButton.dataset.variant = option.dataset.variant
+    for (const button of linkVariants.querySelectorAll('button')) {
+      button.ariaPressed = String(button === option)
+    }
+    linkButton.title = option.textContent + ' link (3)'
+    activateMode('link')
+  }
+}
+
 function activateMode(id) {
+  closeVariants()
   preview?.remove()
   preview = null
   board.classList.toggle('pan', id === 'pan')
@@ -323,7 +352,7 @@ function connect(event) {
   const first = resolvePoint(pendingPoint)
   const second = resolvePoint(point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
-  const link = { type: 'link', from: pendingPoint, to: point, relativeControls: true }
+  const link = { type: 'link', variant: linkButton.dataset.variant, from: pendingPoint, to: point, relativeControls: true }
   shapes.push(link)
   selected = [link]
   activateMode('move')
@@ -341,9 +370,15 @@ function renderLinks() {
     line.setAttribute('width', 1)
     line.setAttribute('height', 1)
     const path = document.createElementNS(line.namespaceURI, 'path')
-    const [a, b] = controls(link, from, to)
     path.setAttribute('fill', 'none')
-    path.setAttribute('d', `M${from.x} ${from.y} C${a.x} ${a.y} ${b.x} ${b.y} ${to.x} ${to.y}`)
+    const start = `M${from.x} ${from.y}`
+    const end = `${to.x} ${to.y}`
+    if (link.variant === 'simple') {
+      path.setAttribute('d', `${start} L${end}`)
+    } else {
+      const [a, b] = controls(link, from, to)
+      path.setAttribute('d', `${start} C${a.x} ${a.y} ${b.x} ${b.y} ${end}`)
+    }
     const hit = path.cloneNode()
     hit.setAttribute('stroke', 'transparent')
     hit.setAttribute('stroke-width', 14 / view.scale)
@@ -398,6 +433,12 @@ function positionLinkTools() {
 
   const from = resolvePoint(link.from)
   const to = resolvePoint(link.to)
+  randomCurve.hidden = link.variant === 'simple'
+  if (link.variant === 'simple') {
+    position(linkTools, view.x + (from.x + to.x) * view.scale / 2,
+      view.y + (from.y + to.y) * view.scale / 2)
+    return
+  }
   const [a, b] = controls(link, from, to)
   // The cubic Bézier midpoint has weights 1, 3, 3, 1.
   const x = (from.x + 3 * a.x + 3 * b.x + to.x) / 8
@@ -480,14 +521,14 @@ function repairMovedLinks() {
     if (link.type !== 'link' || (!ids.has(link.from.id) && !ids.has(link.to.id))) continue
     const from = resolvePoint(link.from)
     const to = resolvePoint(link.to)
-    const [a, b] = controls(link, from, to)
+    const [a, b] = link.variant === 'simple' ? [to, from] : controls(link, from, to)
     const angle = Math.max(Math.abs(angleFromNormal(link.from, from, a)),
       Math.abs(angleFromNormal(link.to, to, b)))
     if (angle <= maxNormalAngle + 1e-9) continue
     // Project the center-to-center direction onto the borders so diagonal
     // movement can place a square attachment anywhere along an edge.
     faceEachOther(link.from, link.to, true)
-    applyBend(link, randomBend())
+    if (link.variant !== 'simple') applyBend(link, randomBend())
   }
 }
 
@@ -505,7 +546,7 @@ function updateCurve(randomize) {
 
 linkTools.onpointerdown = event => event.stopPropagation()
 document.querySelector('#resetCurve').onclick = () => updateCurve(false)
-document.querySelector('#randomCurve').onclick = () => updateCurve(true)
+randomCurve.onclick = () => updateCurve(true)
 
 function endpoint(point, key, link) {
   const handle = document.createElement('div')
@@ -780,9 +821,11 @@ function render() {
   positionLinkTools()
   if (!linkTools.hidden && document.querySelector('#move').ariaPressed === 'true') {
     const [link] = selected
-    const [a, b] = controls(link, resolvePoint(link.from), resolvePoint(link.to))
-    endpoint(a, 'startControl', link)
-    endpoint(b, 'endControl', link)
+    if (link.variant !== 'simple') {
+      const [a, b] = controls(link, resolvePoint(link.from), resolvePoint(link.to))
+      endpoint(a, 'startControl', link)
+      endpoint(b, 'endControl', link)
+    }
     endpoint(link.from, 'from', link)
     endpoint(link.to, 'to', link)
   }
@@ -853,9 +896,13 @@ function openMenu(event, shape) {
 
 board.oncontextmenu = event => openMenu(event, null)
 document.addEventListener('pointerdown', event => {
+  if (!linkVariants.contains(event.target)) closeVariants()
   if (!menu.contains(event.target)) menu.hidden = true
 }, true)
-window.addEventListener('blur', () => { menu.hidden = true })
+window.addEventListener('blur', () => {
+  closeVariants()
+  menu.hidden = true
+})
 
 function editTitle() {
   menu.hidden = true
@@ -1080,6 +1127,10 @@ board.onpointermove = event => {
         const b = resolvePoint(to)
         if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
         if (!drag.bend && Math.hypot(dx, dy) <= 4) return
+        if (shape.variant === 'simple') {
+          Object.assign(shape, { from, to })
+          return
+        }
         // Keep one random sample throughout the drag, including pointer release.
         drag.bend ||= randomBend()
         const moved = { from, to }
@@ -1163,6 +1214,10 @@ document.onkeydown = event => {
     if (!event.repeat) document.getElementById(toolShortcuts[code]).click()
   }
   else if (key === 'Escape') {
+    if (!linkVariants.hidden) {
+      closeVariants()
+      return
+    }
     menu.hidden = true
     if (preview) activateMode('move')
     if (board.classList.contains('linking')) {
