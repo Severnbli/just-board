@@ -79,6 +79,19 @@
     place-items: center;
     text-align: center;
   }
+  #titleInput {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    text-align: center;
+    font: inherit;
+    color: inherit;
+    border: 1px solid #3658e4;
+    border-radius: 4px;
+    padding: 4px;
+    cursor: text;
+    user-select: text;
+  }
   .shape span {
     width: 68%;
     max-height: 68%;
@@ -286,6 +299,7 @@ function openMenu(event, shape) {
   event.preventDefault()
   event.stopPropagation()
   if (drag) return
+  document.querySelector('#titleInput')?.blur()
   selected = shape
   render()
   menuPoint = { x: event.clientX, y: event.clientY }
@@ -304,11 +318,30 @@ window.addEventListener('blur', () => { menu.hidden = true })
 
 setTitle.onclick = () => {
   menu.hidden = true
-  const title = prompt('Shape title', selected.title || '')
-  if (title === null) return
-  selected.title = title.trim()
-  render()
-  save()
+  const shape = selected
+  const input = document.createElement('input')
+  input.id = 'titleInput'
+  input.setAttribute('aria-label', 'Shape title')
+  input.value = shape.title || ''
+  input.style.width = Math.max(100 / view.scale, shape.size * 0.85) + 'px'
+  input.style.fontSize = 16 / view.scale + 'px'
+  position(input, shape.x + shape.size / 2, shape.y + shape.size / 2)
+  input.onpointerdown = event => event.stopPropagation()
+  input.oncontextmenu = event => event.stopPropagation()
+  input.onkeydown = event => {
+    event.stopPropagation()
+    if (event.isComposing) return
+    if (event.key === 'Escape') input.value = shape.title || ''
+    if (event.key === 'Enter' || event.key === 'Escape') input.blur()
+  }
+  input.onblur = () => {
+    shape.title = input.value.trim()
+    render()
+    save()
+  }
+  scene.append(input)
+  input.focus()
+  input.select()
 }
 
 copy.onclick = () => {
@@ -334,6 +367,7 @@ remove.onclick = () => {
 function start(event, shape, resize) {
   event.stopPropagation()
   if (drag || ![0, 1].includes(event.button)) return
+  document.querySelector('#titleInput')?.blur()
   event.preventDefault()
   const pan = event.button === 1 || board.classList.contains('pan')
   if (pan || resize || !shape) lastClick = null
