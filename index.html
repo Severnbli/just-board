@@ -121,6 +121,17 @@
   .connector path { pointer-events: stroke; cursor: pointer }
   .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
   main.linking .shape { cursor: crosshair }
+  .endpoint {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #3658e4;
+    cursor: move;
+  }
+  .endpoint.start { background: #3658e4 }
   .handle {
     position: absolute;
     width: 14px;
@@ -229,8 +240,14 @@ try {
   status.textContent = 'Browser storage unavailable'
 }
 
+let pendingPoint
 let nextId = 1
 for (const shape of shapes) {
+  if (shape.type === 'link') {
+    for (const key of ['from', 'to']) {
+      if (typeof shape[key] === 'number') shape[key] = { id: shape[key], x: 0.5, y: 0.5 }
+    }
+  }
   if (shape.id) nextId = Math.max(nextId, shape.id + 1)
 }
 
@@ -286,6 +303,7 @@ const modes = document.querySelectorAll('nav [aria-pressed]')
 function activateMode(id) {
   board.classList.toggle('pan', id === 'pan')
   board.classList.toggle('linking', id === 'link')
+  pendingPoint = null
   if (id === 'link') selected = []
   board.classList.toggle('select', id === 'select')
   for (const mode of modes) mode.setAttribute('aria-pressed', mode.id === id)
@@ -294,42 +312,59 @@ function activateMode(id) {
 
 for (const button of modes) button.onclick = () => activateMode(button.id)
 
-function connect(shape) {
-  const [first] = selected
-  if (!shape || shape.type === 'link' || shape === first) {
-    selected = []
-  } else if (!first) {
-    selected = [shape]
-  } else {
-    first.id ||= nextId++
+function pointAt(event) {
+  const x = (event.clientX - view.x) / view.scale
+  const y = (event.clientY - view.y) / view.scale
+  for (const shape of shapes.slice().reverse()) {
+    if (shape.type === 'link') continue
+    const u = (x - shape.x) / shape.size
+    const v = (y - shape.y) / shape.size
+    if (u < 0 || u > 1 || v < 0 || v > 1) continue
+    if (shape.type === 'circle' && Math.hypot(u - 0.5, v - 0.5) > 0.5) continue
     shape.id ||= nextId++
-    const link = { type: 'link', from: first.id, to: shape.id }
-    shapes.push(link)
-    selected = [link]
-    activateMode('move')
-    save()
+    return { id: shape.id, x: u, y: v }
+  }
+  return { x, y }
+}
+
+function resolvePoint(point) {
+  if (!point.id) return point
+  const shape = shapes.find(item => item.id === point.id)
+  return { x: shape.x + point.x * shape.size, y: shape.y + point.y * shape.size }
+}
+
+function connect(event) {
+  const point = pointAt(event)
+  if (!pendingPoint) {
+    pendingPoint = point
+    render()
     return
   }
-  render()
+  const first = resolvePoint(pendingPoint)
+  const second = resolvePoint(point)
+  if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
+  const link = { type: 'link', from: pendingPoint, to: point }
+  shapes.push(link)
+  selected = [link]
+  activateMode('move')
+  save()
 }
 
 function renderLinks() {
-  const endpoints = new Map(shapes.map(shape => [shape.id, shape]))
   for (const link of shapes) {
     if (link.type !== 'link') continue
-    const from = endpoints.get(link.from)
-    const to = endpoints.get(link.to)
-    if (!from || !to) continue
+    const from = resolvePoint(link.from)
+    const to = resolvePoint(link.to)
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     line.classList.add('connector')
     line.classList.toggle('selected', selected.includes(link))
     line.setAttribute('width', 1)
     line.setAttribute('height', 1)
     const path = document.createElementNS(line.namespaceURI, 'path')
-    const x1 = from.x + from.size / 2
-    const y1 = from.y + from.size / 2
-    const x2 = to.x + to.size / 2
-    const y2 = to.y + to.size / 2
+    const x1 = from.x
+    const y1 = from.y
+    const x2 = to.x
+    const y2 = to.y
     const distance = Math.hypot(x2 - x1, y2 - y1)
     const curvature = Math.min(1 / 3, 120 / Math.max(1, distance))
     const dx = (y1 - y2) * curvature
@@ -344,6 +379,27 @@ function renderLinks() {
     line.oncontextmenu = event => openMenu(event, link)
     scene.append(line)
   }
+}
+
+function endpoint(point, key, link) {
+  const handle = document.createElement('div')
+  handle.className = 'endpoint' + (key === 'from' ? ' start' : '')
+  handle.title = key === 'from' ? 'Start point' : 'End point'
+  const { x, y } = resolvePoint(point)
+  position(handle, x, y)
+  if (link) {
+    handle.onpointerdown = event => {
+      if (event.button !== 0 || drag) return
+      event.stopPropagation()
+      event.preventDefault()
+      drag = { id: event.pointerId, link, key, x: event.clientX, y: event.clientY }
+      board.setPointerCapture(event.pointerId)
+    }
+    handle.oncontextmenu = event => openMenu(event, link)
+  } else {
+    handle.style.pointerEvents = 'none'
+  }
+  scene.append(handle)
 }
 
 function render() {
@@ -375,6 +431,12 @@ function render() {
       scene.append(handle)
     }
   }
+  if (pendingPoint) endpoint(pendingPoint, 'from')
+  if (selected.length === 1 && selected[0].type === 'link' && document.querySelector('#move').ariaPressed === 'true') {
+    const [link] = selected
+    endpoint(link.from, 'from', link)
+    endpoint(link.to, 'to', link)
+  }
 }
 
 function place(type, size, x, y, title) {
@@ -400,6 +462,7 @@ function openMenu(event, shape) {
   event.stopPropagation()
   if (drag) return
   document.querySelector('#titleInput')?.blur()
+  pendingPoint = null
   if (!selected.includes(shape)) selected = shape ? [shape] : []
   render()
   menuPoint = { x: event.clientX, y: event.clientY }
@@ -450,7 +513,7 @@ copy.onclick = () => {
   const figures = selected.filter(shape => shape.type !== 'link')
   if (!figures.length) return
   const ids = new Set(figures.map(shape => shape.id))
-  const links = shapes.filter(shape => shape.type === 'link' && ids.has(shape.from) && ids.has(shape.to))
+  const links = shapes.filter(shape => shape.type === 'link' && ids.has(shape.from.id) && ids.has(shape.to.id))
   clipboard = [...figures, ...links].map(shape => ({ ...shape }))
   paste.disabled = false
   menu.hidden = true
@@ -463,7 +526,13 @@ paste.onclick = () => {
     (menuPoint.y - view.y) / view.scale - first.size / 2 - first.y
   const ids = new Map()
   selected = clipboard.map(shape => {
-    if (shape.type === 'link') return { ...shape, from: ids.get(shape.from), to: ids.get(shape.to) }
+    if (shape.type === 'link') {
+      return {
+        ...shape,
+        from: { ...shape.from, id: ids.get(shape.from.id) },
+        to: { ...shape.to, id: ids.get(shape.to.id) }
+      }
+    }
     const id = nextId++
     ids.set(shape.id, id)
     return { ...shape, id, x: shape.x + dx, y: shape.y + dy }
@@ -475,9 +544,10 @@ paste.onclick = () => {
 }
 remove.onclick = () => {
   menu.hidden = true
-  const ids = new Set(selected.map(shape => shape.id))
+  pendingPoint = null
+  const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
   shapes = shapes.filter(shape => !selected.includes(shape) &&
-    (shape.type !== 'link' || !ids.has(shape.from) && !ids.has(shape.to)))
+    (shape.type !== 'link' || !ids.has(shape.from.id) && !ids.has(shape.to.id)))
   selected = []
   render()
   save()
@@ -490,7 +560,7 @@ function start(event, shape, resize) {
   event.preventDefault()
   const pan = event.button === 1 || board.classList.contains('pan')
   if (!pan && board.classList.contains('linking')) {
-    connect(shape)
+    connect(event)
     return
   }
   if (pan || resize || !shape) lastClick = null
@@ -523,6 +593,17 @@ board.onpointermove = event => {
   if (drag?.id !== event.pointerId) return
   const dx = event.clientX - drag.x
   const dy = event.clientY - drag.y
+  if (drag.link) {
+    if (dx || dy) {
+      const point = pointAt(event)
+      const other = resolvePoint(drag.link[drag.key === 'from' ? 'to' : 'from'])
+      const target = resolvePoint(point)
+      if (Math.hypot(target.x - other.x, target.y - other.y) < 1 / view.scale) return
+      drag.link[drag.key] = point
+      render()
+    }
+    return
+  }
   if (drag.hold && !drag.selecting) {
     if (Math.hypot(dx, dy) <= 4) return
     clearTimeout(drag.hold)
@@ -572,6 +653,10 @@ board.onpointermove = event => {
 board.onpointerup = event => {
   if (drag?.id !== event.pointerId || drag.pan || drag.resize) return
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
+  if (drag.link) {
+    board.onpointermove(event)
+    return
+  }
   if (drag.selecting) board.onpointermove(event)
   if (drag.initialShape?.type === 'link' || drag.previousMode || drag.box || distance > 4 || !selected.length) {
     lastClick = null
