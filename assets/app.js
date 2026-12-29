@@ -299,7 +299,6 @@ function selectionBounds() {
 }
 
 const inspector = document.querySelector('aside')
-const fields = inspector.querySelector('dl')
 const figureName = document.querySelector('#figureName')
 
 const properties = document.querySelector('#properties')
@@ -313,14 +312,6 @@ function rounded(value) {
   return Number(value.toFixed(2))
 }
 
-function showField(name, value) {
-  const label = document.createElement('dt')
-  const display = document.createElement('dd')
-  label.textContent = name
-  display.textContent = value
-  fields.append(label, display)
-}
-
 function showInput(input, value) {
   input.placeholder = value === undefined ? 'Mixed' : ''
   input.value = typeof value === 'number' ? rounded(value) : value ?? ''
@@ -328,21 +319,13 @@ function showInput(input, value) {
 
 function renderInspector() {
   inspector.hidden = !selected.length
-  fields.replaceChildren()
   if (!selected.length) return
   const [first] = selected
   const group = selected.length > 1
   const link = first.type === 'link'
   properties.hidden = link
-  fields.hidden = !link
   if (link) {
     figureName.textContent = 'Link'
-    const from = resolvePoint(first.from)
-    const to = resolvePoint(first.to)
-    const points = [from, to, ...controls(first, from, to)]
-    points.forEach(({ x, y }, index) => {
-      showField(['From', 'To', 'Control 1', 'Control 2'][index], rounded(x) + ', ' + rounded(y))
-    })
     return
   }
   const figures = selected.filter(shape => shape.type !== 'link')
