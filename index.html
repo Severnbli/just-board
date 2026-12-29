@@ -884,6 +884,10 @@ board.onlostpointercapture = event => {
   }
 }
 const toolShortcuts = { '1': 'circle', '2': 'square', '3': 'link', q: 'select', w: 'move', e: 'pan' }
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab') event.preventDefault()
+}, true)
+
 document.onkeydown = event => {
   if (drag) return
   const shortcut = event.ctrlKey || event.metaKey
