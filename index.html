@@ -41,7 +41,18 @@
   button:disabled { opacity: .4; cursor: default }
   button i { width: 14px; height: 14px; border: 2px solid currentColor }
   #circle i, .circle { border-radius: 50% }
-  #copy { border-left: 1px solid #dfe4ea }
+  menu {
+    position: fixed;
+    margin: 0;
+    padding: 4px;
+    width: 140px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px #20304020;
+  }
+  menu button { width: 100%; justify-content: space-between }
+  kbd { font-size: 11px; color: #64748b }
   .shape {
     position: absolute;
     box-sizing: border-box;
@@ -71,19 +82,26 @@
 <nav aria-label="Shape tools">
   <button id="circle"><i></i>Circle</button>
   <button id="square"><i></i>Square</button>
-  <button id="copy" title="Duplicate (Ctrl or Cmd + D)">Copy</button>
-  <button id="remove" title="Delete or Backspace">Delete</button>
 </nav>
+<menu hidden aria-label="Shape actions">
+  <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
+  <button id="paste">Paste <kbd>Ctrl+V</kbd></button>
+  <button id="remove">Delete <kbd>Del</kbd></button>
+</menu>
 <output></output>
 <script type="module">
 const board = document.querySelector('main')
 const copy = document.querySelector('#copy')
+const paste = document.querySelector('#paste')
+const menu = document.querySelector('menu')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
 const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
 let shapes = []
 let selected
 let drag
+let clipboard
+let menuPoint
 
 try {
   shapes = JSON.parse(localStorage.getItem(key)) || []
@@ -107,13 +125,13 @@ function position(element, x, y) {
 
 function render() {
   board.replaceChildren()
-  copy.disabled = remove.disabled = !selected
   for (const shape of shapes) {
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
     element.style.width = element.style.height = shape.size + 'px'
     position(element, shape.x, shape.y)
     element.onpointerdown = event => start(event, shape, false)
+    element.oncontextmenu = event => openMenu(event, shape)
     board.append(element)
     if (shape === selected) {
       element.classList.add('selected')
@@ -121,6 +139,7 @@ function render() {
       handle.className = 'handle'
       position(handle, shape.x + shape.size, shape.y + shape.size)
       handle.onpointerdown = event => start(event, shape, true)
+      handle.oncontextmenu = element.oncontextmenu
       board.append(handle)
     }
   }
@@ -146,11 +165,39 @@ for (const type of ['circle', 'square']) {
   }
 }
 
+function openMenu(event, shape) {
+  event.preventDefault()
+  event.stopPropagation()
+  if (drag) return
+  selected = shape
+  render()
+  menuPoint = { x: event.clientX, y: event.clientY }
+  copy.disabled = remove.disabled = !selected
+  paste.disabled = !clipboard
+  menu.hidden = false
+  position(menu, Math.min(menuPoint.x, innerWidth - menu.offsetWidth),
+    Math.min(menuPoint.y, innerHeight - menu.offsetHeight))
+}
+
+board.oncontextmenu = event => openMenu(event, null)
+document.addEventListener('pointerdown', event => {
+  if (!menu.contains(event.target)) menu.hidden = true
+})
+window.addEventListener('blur', () => { menu.hidden = true })
+
 copy.onclick = () => {
-  const { type, size, x, y } = selected
-  place(type, size, x + 24, y + 24)
+  clipboard = { ...selected }
+  menu.hidden = true
+}
+paste.onclick = () => {
+  const { type, size, x, y } = clipboard
+  if (menu.hidden) place(type, size, x + 24, y + 24)
+  else place(type, size, menuPoint.x - size / 2, menuPoint.y - size / 2)
+  clipboard = { ...selected }
+  menu.hidden = true
 }
 remove.onclick = () => {
+  menu.hidden = true
   shapes = shapes.filter(shape => shape !== selected)
   selected = null
   render()
@@ -193,9 +240,16 @@ board.onlostpointercapture = event => {
   }
 }
 document.onkeydown = event => {
-  if (!selected || drag) return
-  if (event.key === 'Delete' || event.key === 'Backspace') remove.click()
-  else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') copy.click()
+  if (drag) return
+  const shortcut = event.ctrlKey || event.metaKey
+  const key = event.key.toLowerCase()
+  if (key === 'escape') menu.hidden = true
+  else if (selected && (key === 'delete' || key === 'backspace')) remove.click()
+  else if (shortcut && key === 'c' && selected) copy.click()
+  else if (shortcut && key === 'v' && clipboard) {
+    menu.hidden = true
+    paste.click()
+  }
   else return
   event.preventDefault()
 }

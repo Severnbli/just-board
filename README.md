@@ -4,6 +4,8 @@ Run `python3 -m http.server 8765 --bind 127.0.0.1` from this directory and open 
 
 In Outline, type `/embed` and paste the board URL. The browser viewing the wiki must be able to reach that address. For an HTTPS wiki, use an HTTPS address on your local network if the browser blocks the local HTTP frame.
 
-Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Copy duplicates the selection and Delete removes it. Click blank space to deselect.
+Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
+
+Use Ctrl+C to copy a selected shape, Ctrl+V to paste, and Delete to remove it. On macOS, use Command for copy and paste. The clipboard lasts until you reload the board. Right-click a shape for Copy, Paste and Delete, or right-click blank space to paste at the pointer.
 
 The board saves in browser local storage. Use a different `board` query value for each board. Storage depends on the browser profile, origin and embedding site. An embedded board may have separate storage from the standalone page. Changes stay on the device.
