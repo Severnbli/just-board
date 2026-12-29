@@ -287,11 +287,19 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, nextPath(r.PostForm.Get("next")), 303)
 			return
 		}
-		render(w, "account", map[string]any{"User": u, "Name": u.nickname, "Email": u.email, "CSRF": u.csrf, "Next": nextPath(r.URL.Query().Get("next"))})
+		a.account(w, r, u)
 		return
 	}
 	if u.nickname == "" {
 		http.Redirect(w, r, "/account?next="+url.QueryEscape(nextPath(path)), 303)
+		return
+	}
+	if path == "/teams" {
+		a.teamAction(w, r, u)
+		return
+	}
+	if strings.HasPrefix(path, "/invitations/") {
+		a.invitation(w, r, u)
 		return
 	}
 	if r.Method != "GET" {
