@@ -707,10 +707,10 @@ function renderInspector() {
   showInput(inputs.fontSize, figures.every(shape => fontSize(shape) === font) ? font : undefined)
 }
 
-function resizeSelection(bounds, positions, scale, centered = false) {
+function resizeSelection(bounds, positions, scale) {
   scale = Math.max(24 / bounds.smallest, scale)
-  const anchorX = bounds.left + (centered ? bounds.width / 2 : 0)
-  const anchorY = bounds.top + (centered ? bounds.height / 2 : 0)
+  const anchorX = bounds.left + bounds.width / 2
+  const anchorY = bounds.top + bounds.height / 2
   selected.forEach((shape, index) => {
     if (shape.type === 'link') return
     const initial = positions[index]
@@ -740,7 +740,7 @@ function applyProperty(input) {
       for (const shape of figures) shape[name] += offset
     } else {
       const extent = name === 'height' ? bounds.height : bounds.width
-      resizeSelection(bounds, selected, value / extent, figures.length > 1)
+      resizeSelection(bounds, selected, value / extent)
     }
   }
   render()
@@ -790,7 +790,7 @@ function updateAdjustment(event) {
   adjustment.distance += delta * step
   const value = Math.max(adjustment.minimum, adjustment.value + adjustment.distance)
   if (extent) {
-    resizeSelection(bounds, originals, value / extent, selected.length > 1)
+    resizeSelection(bounds, originals, value / extent)
     render()
     return
   }
@@ -1145,7 +1145,7 @@ board.onpointermove = event => {
   if (!drag.initialShape) return
   if (drag.resize) {
     const { width, height } = drag.resize
-    const scale = 1 + (dx + dy) / ((width + height) * view.scale)
+    const scale = 1 + 2 * (dx + dy) / ((width + height) * view.scale)
     resizeSelection(drag.resize, drag.positions, scale)
   } else {
     selected.forEach((shape, index) => {
