@@ -4,8 +4,8 @@ The shared drawings release supports verified email accounts, teams and drawings
 
 ## Production and local testing
 
-1. Document production on the VPS and verify the image published from `main`.
-2. Add a local editor with browser storage for testing drawing tools without an account.
+1. [PR #5](https://github.com/Severnbli/just-board/pull/5) – Document production on the VPS and verify the image published from `main`.
+2. [PR #6](https://github.com/Severnbli/just-board/pull/6) – Add a local editor with browser storage for testing drawing tools without an account.
 
 Both PRs target `dev`. See the [deployment guide](../README.md#deployment) for release and verification steps.
 
