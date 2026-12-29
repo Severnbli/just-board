@@ -77,7 +77,7 @@
     position: fixed;
     margin: 0;
     padding: 4px;
-    width: 140px;
+    width: 190px;
     background: white;
     border: 1px solid #dfe4ea;
     border-radius: 10px;
@@ -317,6 +317,9 @@
   </div>
 </aside>
 <menu hidden aria-label="Shape actions">
+  <button id="undo" disabled>Undo <kbd>Ctrl+Z</kbd></button>
+  <button id="redo" disabled>Redo <kbd>Ctrl+Shift+Z</kbd></button>
+  <button id="selectAll">Select All <kbd>Ctrl+A</kbd></button>
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
   <button id="paste">Paste <kbd>Ctrl+V</kbd></button>
   <button id="remove">Delete <kbd>Del</kbd></button>
@@ -330,6 +333,9 @@ const zoomOut = document.querySelector('#out')
 const zoomIn = document.querySelector('#in')
 const view = { x: 0, y: 0, scale: 1 }
 const copy = document.querySelector('#copy')
+const undo = document.querySelector('#undo')
+const redo = document.querySelector('#redo')
+const selectAll = document.querySelector('#selectAll')
 const paste = document.querySelector('#paste')
 const menu = document.querySelector('menu')
 const remove = document.querySelector('#remove')
@@ -366,13 +372,42 @@ for (const link of shapes) {
   if (link.type === 'link') faceEachOther(link.from, link.to)
 }
 
+const snapshots = [JSON.stringify(shapes)]
+let revision = 0
+
 function save() {
+  const snapshot = JSON.stringify(shapes)
+  if (snapshot !== snapshots[revision]) {
+    snapshots.length = revision + 1
+    snapshots.push(snapshot)
+    if (snapshots.length > 101) snapshots.shift()
+    revision = snapshots.length - 1
+  }
+  undo.disabled = revision === 0
+  redo.disabled = revision === snapshots.length - 1
   try {
-    localStorage.setItem(key, JSON.stringify(shapes))
+    localStorage.setItem(key, snapshot)
     status.textContent = ''
   } catch {
     status.textContent = 'Changes could not be saved'
   }
+}
+
+function restoreRevision(index) {
+  menu.hidden = true
+  revision = index
+  shapes = JSON.parse(snapshots[revision])
+  selected = []
+  activateMode('move')
+  save()
+}
+
+undo.onclick = () => restoreRevision(revision - 1)
+redo.onclick = () => restoreRevision(revision + 1)
+selectAll.onclick = () => {
+  menu.hidden = true
+  selected = shapes.filter(shape => shape.type !== 'link')
+  activateMode('move')
 }
 
 function position(element, x, y) {
@@ -803,6 +838,8 @@ properties.onkeydown = event => {
 }
 
 function render() {
+  copy.disabled = !selected.some(item => item.type !== 'link')
+  remove.disabled = !selected.length
   renderInspector()
   scene.replaceChildren()
   renderLinks()
@@ -909,8 +946,6 @@ function openMenu(event, shape) {
   if (!selected.includes(shape)) selected = shape ? [shape] : []
   render()
   menuPoint = { x: event.clientX, y: event.clientY }
-  copy.disabled = !selected.some(item => item.type !== 'link')
-  remove.disabled = !selected.length
   paste.disabled = !clipboard
   menu.hidden = false
   position(menu, Math.min(menuPoint.x, innerWidth - menu.offsetWidth),
@@ -1161,7 +1196,13 @@ document.onkeydown = event => {
   if (drag || adjustment) return
   const shortcut = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
-  if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
+  if (shortcut && !event.altKey && key === 'z') {
+    menu.hidden = true
+    const action = event.shiftKey ? redo : undo
+    action.click()
+  }
+  else if (shortcut && !event.altKey && !event.shiftKey && key === 'a') selectAll.click()
+  else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, key)) {
     menu.hidden = true
     if (!event.repeat) document.getElementById(toolShortcuts[key]).click()
   }
