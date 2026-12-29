@@ -1,0 +1,11 @@
+*
+!go.mod
+!main.go
+!cmd/
+!internal/
+!assets/
+!assets/*.js
+!assets/*.css
+assets/wasm_exec.js
+!index.html
+!Makefile

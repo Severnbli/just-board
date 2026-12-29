@@ -1,0 +1,245 @@
+  body {
+    margin: 0;
+    font: 14px system-ui, sans-serif;
+    color: #233344;
+    background: white radial-gradient(circle, #c9cdd3 0.6px, transparent 1px) 0 0 / 20px 20px;
+    user-select: none;
+  }
+  main { position: fixed; inset: 0; touch-action: none; overflow: hidden }
+  #scene { transform-origin: 0 0 }
+  main.select, main.select * { cursor: crosshair }
+  .marquee {
+    position: absolute;
+    pointer-events: none;
+    background: #3658e41a;
+    outline: 1px solid #3658e4;
+  }
+  main.pan, main.pan * { cursor: grab }
+  main.panning, main.panning * { cursor: grabbing }
+  nav {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #20304012;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover:enabled { background: #edf2ff }
+  button[aria-pressed="true"] { background: #e0e9ff; color: #234cc0 }
+  #zoom { min-width: 86px; justify-content: center; font-variant-numeric: tabular-nums }
+  nav > button {
+    display: grid;
+    grid-template-columns: 18px auto;
+    column-gap: 6px;
+    row-gap: 2px;
+    padding-block: 5px;
+  }
+  nav kbd { grid-column: 1 / -1; text-align: center }
+  .toolsDivider { border-left: 1px solid #dfe4ea }
+  .scale { display: flex; border-left: 1px solid #dfe4ea; padding-left: 4px }
+  .scale button { padding-inline: 6px }
+  nav svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  button:disabled { opacity: .4; cursor: default }
+  button i { width: 14px; height: 14px; border: 2px solid currentColor }
+  #circle i, .circle { border-radius: 50% }
+  menu {
+    position: fixed;
+    margin: 0;
+    padding: 4px;
+    width: 190px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px #20304020;
+  }
+  menu button { width: 100%; justify-content: space-between }
+  kbd { font-size: 11px; color: #64748b }
+  .shape {
+    position: absolute;
+    box-sizing: border-box;
+    background: #c9e6ff;
+    border: 2px solid #3676bf;
+    cursor: move;
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+  .shape.preview {
+    pointer-events: none;
+    opacity: .7;
+    transform: translate(-50%, -50%);
+  }
+  #titleInput {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    text-align: center;
+    font: inherit;
+    color: inherit;
+    border: 1px solid #3658e4;
+    border-radius: 4px;
+    padding: 4px;
+    cursor: text;
+    user-select: text;
+  }
+  .shape span {
+    width: 68%;
+    max-height: 68%;
+    overflow-wrap: anywhere;
+    overflow: hidden;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+  }
+  .square { background: #ffe2ac; border-color: #b77824 }
+  .selected { outline: 2px solid #3658e4; outline-offset: 4px }
+  .connector {
+    position: absolute;
+    overflow: visible;
+    pointer-events: none;
+    stroke: #51667f;
+    stroke-width: 3;
+  }
+  .connector path { pointer-events: stroke; cursor: pointer }
+  .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
+  main.linking .shape { cursor: crosshair }
+  .endpoint {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #3658e4;
+    cursor: move;
+  }
+  .endpoint.control {
+    background: #ffe2ac;
+    border-color: #b77824;
+    width: 11px;
+    height: 11px;
+  }
+  .guide {
+    position: absolute;
+    height: 0;
+    border-top: 1px dashed #b77824;
+    transform-origin: left center;
+    pointer-events: none;
+  }
+  .groupBounds {
+    position: absolute;
+    outline: 1px dashed #3658e4;
+    pointer-events: none;
+  }
+  .handle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border: 2px solid #3658e4;
+    border-radius: 4px;
+    transform: translate(-50%, -50%);
+    cursor: nwse-resize;
+  }
+  aside {
+    position: fixed;
+    top: 84px;
+    right: 12px;
+    width: min(200px, 42vw);
+    max-height: calc(100vh - 124px);
+    overflow: auto;
+    padding: 14px;
+    background: white;
+    border: 1px solid #dfe4ea;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px #20304012;
+    user-select: text;
+  }
+  aside label {
+    display: block;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #536477;
+  }
+  aside input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 6px;
+    border: 1px solid #dfe4ea;
+    border-radius: 6px;
+    font: inherit;
+    color: #233344;
+    user-select: text;
+  }
+  aside input:focus { outline: 2px solid #3658e4 }
+  aside input[type="number"] { cursor: ew-resize; touch-action: none; appearance: textfield }
+  aside input[type="number"]::-webkit-inner-spin-button { appearance: none }
+  aside input[type="number"]:focus { cursor: text }
+  body.adjusting, body.adjusting * { cursor: ew-resize !important }
+  aside .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+  aside header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #dfe4ea;
+  }
+  aside header span { color: #536477; font-size: 13px }
+  aside dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 9px;
+    margin: 12px 0 0;
+    font-size: 13px;
+  }
+  aside dt { color: #536477 }
+  aside dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+  output { position: fixed; bottom: 8px; left: 8px; background: white }
+  @media (max-width: 740px) {
+    button { padding: 7px; font-size: 12px }
+    #zoom { min-width: 72px }
+    nav button { gap: 4px }
+  }
+  @media (max-width: 610px) {
+    nav button { padding: 6px }
+    nav > button { grid-template-columns: 18px }
+    nav button:not(#zoom) span {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+  @media (max-width: 400px) {
+    nav { gap: 1px; padding: 4px }
+    nav button { padding: 4px; gap: 2px }
+    #zoom { min-width: 52px }
+    .scale button { padding-inline: 4px }
+  }
