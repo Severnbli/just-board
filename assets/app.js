@@ -648,7 +648,7 @@ function renderInspector() {
   document.querySelector('#singleSize').hidden = group
   document.querySelector('#groupSize').hidden = !group
   showInput(inputs.x, bounds.left + (group ? bounds.width / 2 : 0))
-  showInput(inputs.y, bounds.top + (group ? bounds.height / 2 : 0))
+  showInput(inputs.y, -(bounds.top + (group ? bounds.height / 2 : 0)))
   showInput(inputs.size, first.size)
   inputs.width.min = rounded(bounds.width * 24 / bounds.smallest)
   inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
@@ -683,7 +683,8 @@ function applyProperty(input) {
     if (name === 'x' || name === 'y') {
       const start = name === 'x' ? bounds.left : bounds.top
       const extent = name === 'x' ? bounds.width : bounds.height
-      const offset = value - start - (figures.length > 1 ? extent / 2 : 0)
+      const target = name === 'y' ? -value : value
+      const offset = target - start - (figures.length > 1 ? extent / 2 : 0)
       for (const shape of figures) shape[name] += offset
       updateMovedLinks()
     } else {
