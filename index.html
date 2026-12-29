@@ -43,6 +43,8 @@
   button:hover:enabled { background: #edf2ff }
   button[aria-pressed="true"] { background: #e0e9ff; color: #234cc0 }
   #zoom { min-width: 86px; justify-content: center; font-variant-numeric: tabular-nums }
+  .scale { display: flex; border-left: 1px solid #dfe4ea; padding-left: 4px }
+  .scale button { padding-inline: 6px }
   nav svg {
     width: 18px;
     height: 18px;
@@ -87,12 +89,12 @@
     cursor: nwse-resize;
   }
   output { position: fixed; bottom: 8px; left: 8px; background: white }
-  @media (max-width: 470px) {
+  @media (max-width: 540px) {
     button { padding: 7px; font-size: 12px }
     #zoom { min-width: 72px }
     nav button { gap: 4px }
   }
-  @media (max-width: 380px) {
+  @media (max-width: 450px) {
     nav button { padding: 9px }
     nav button:not(#zoom) span {
       position: absolute;
@@ -116,13 +118,21 @@
     </svg>
     <span>Pan</span>
   </button>
-  <button id="zoom" title="Reset zoom to 100%">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="10" cy="10" r="7"/>
-      <path d="m15 15 6 6M7 10h6M10 7v6"/>
-    </svg>
-    <span>100%</span>
-  </button>
+  <div class="scale">
+    <button id="out" title="Zoom out" aria-label="Zoom out">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button id="zoom" title="Reset zoom to 100%">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/>
+        <path d="m15 15 6 6"/>
+      </svg>
+      <span>100%</span>
+    </button>
+    <button id="in" title="Zoom in" aria-label="Zoom in">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+    </button>
+  </div>
 </nav>
 <menu hidden aria-label="Shape actions">
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
@@ -134,6 +144,8 @@
 const board = document.querySelector('main')
 const scene = document.querySelector('#scene')
 const zoom = document.querySelector('#zoom')
+const zoomOut = document.querySelector('#out')
+const zoomIn = document.querySelector('#in')
 const view = { x: 0, y: 0, scale: 1 }
 const copy = document.querySelector('#copy')
 const paste = document.querySelector('#paste')
@@ -172,6 +184,8 @@ function updateView() {
   document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
   document.body.style.backgroundSize = 20 * view.scale + 'px'
   zoom.querySelector('span').textContent = Math.round(view.scale * 100) + '%'
+  zoomOut.disabled = view.scale <= 0.2
+  zoomIn.disabled = view.scale >= 4
 }
 
 function scaleAt(scale, x, y) {
@@ -182,14 +196,20 @@ function scaleAt(scale, x, y) {
   updateView()
 }
 
+function stepZoom(direction, x = innerWidth / 2, y = innerHeight / 2) {
+  const percent = Math.round(view.scale * 100) + direction * 10
+  scaleAt(Math.max(20, Math.min(400, percent)) / 100, x, y)
+}
+
 board.addEventListener('wheel', event => {
   if (!event.ctrlKey) return
   event.preventDefault()
   if (drag || !event.deltaY) return
   menu.hidden = true
-  const percent = Math.round(view.scale * 100) - Math.sign(event.deltaY) * 10
-  scaleAt(Math.max(20, Math.min(400, percent)) / 100, event.clientX, event.clientY)
+  stepZoom(-Math.sign(event.deltaY), event.clientX, event.clientY)
 }, { passive: false })
+zoomOut.onclick = () => stepZoom(-1)
+zoomIn.onclick = () => stepZoom(1)
 zoom.onclick = () => scaleAt(1, innerWidth / 2, innerHeight / 2)
 
 for (const mode of ['move', 'pan']) {
