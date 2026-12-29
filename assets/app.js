@@ -515,22 +515,13 @@ function randomizeLink(link) {
   if (link.variant !== 'simple') applyBend(link, randomBend())
 }
 
-function repairMovedLinks() {
+function movedLinks() {
   const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
-  if (!ids.size) return
-  for (const link of shapes) {
-    if (link.type !== 'link' || (!ids.has(link.from.id) && !ids.has(link.to.id))) continue
-    const from = resolvePoint(link.from)
-    const to = resolvePoint(link.to)
-    const [a, b] = link.variant === 'simple' ? [to, from] : controls(link, from, to)
-    const angle = Math.max(Math.abs(angleFromNormal(link.from, from, a)),
-      Math.abs(angleFromNormal(link.to, to, b)))
-    if (angle <= maxNormalAngle + 1e-9) continue
-    // Project the center-to-center direction onto the borders so diagonal
-    // movement can place a square attachment anywhere along an edge.
-    faceEachOther(link.from, link.to, true)
-    randomizeLink(link)
-  }
+  return shapes.filter(link => link.type === 'link' && (ids.has(link.from.id) || ids.has(link.to.id)))
+}
+
+function updateMovedLinks() {
+  for (const link of movedLinks()) faceEachOther(link.from, link.to, true)
 }
 
 linkTools.onpointerdown = event => event.stopPropagation()
@@ -650,7 +641,7 @@ function applyProperty(input) {
       const extent = name === 'x' ? bounds.width : bounds.height
       const offset = value - start - (figures.length > 1 ? extent / 2 : 0)
       for (const shape of figures) shape[name] += offset
-      if (!adjustment) repairMovedLinks()
+      updateMovedLinks()
     } else {
       const extent = name === 'height' ? bounds.height : bounds.width
       resizeSelection(bounds, selected, value / extent)
@@ -680,6 +671,9 @@ properties.onpointerdown = event => {
     value: extent ?? (input.value === '' ? fontSize(selected[0]) : input.valueAsNumber),
     minimum: extent ? extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
     originals: selected.map(shape => ({ ...shape })),
+    links: ['x', 'y'].includes(input.name) ? movedLinks().map(link => ({
+      link, from: { ...link.from }, to: { ...link.to }
+    })) : [],
     moved: false
   }
 }
@@ -724,7 +718,7 @@ document.addEventListener('mouseup', event => {
 })
 
 function finishAdjustment(cancel) {
-  const { input, id, originals, moved } = adjustment
+  const { input, id, originals, links, moved } = adjustment
   adjustment = null
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
@@ -733,12 +727,9 @@ function finishAdjustment(cancel) {
       if (!Object.hasOwn(originals[index], 'fontSize')) delete shape.fontSize
       Object.assign(shape, originals[index])
     })
+    for (const { link, from, to } of links) Object.assign(link, { from, to })
     render()
   } else if (moved) {
-    if (['x', 'y'].includes(input.name)) {
-      repairMovedLinks()
-      render()
-    }
     save()
   } else if (!cancel) {
     input.focus()
@@ -1135,7 +1126,7 @@ board.onpointermove = event => {
       shape.x = initial.x + dx / view.scale
       shape.y = initial.y + dy / view.scale
     })
-    if (drag.initialShape.type !== 'link') repairMovedLinks()
+    if (drag.initialShape.type !== 'link') updateMovedLinks()
   }
   render()
 }
