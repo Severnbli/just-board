@@ -182,7 +182,8 @@ function position(element, x, y) {
 function updateView() {
   scene.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   document.body.style.backgroundPosition = `${view.x}px ${view.y}px`
-  document.body.style.backgroundSize = 20 * view.scale + 'px'
+  const spacing = 20 * view.scale
+  document.body.style.backgroundSize = `${spacing}px ${spacing}px`
   zoom.querySelector('span').textContent = Math.round(view.scale * 100) + '%'
   zoomOut.disabled = view.scale <= 0.2
   zoomIn.disabled = view.scale >= 4
