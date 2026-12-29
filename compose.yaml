@@ -2,7 +2,7 @@ services:
   just-board:
     image: severnbli/just-board:latest
     ports:
-      - "127.0.0.1:${JUST_BOARD_PORT:-${WHITEBOARD_PORT:-8765}}:8080"
+      - "127.0.0.1:${JUST_BOARD_PORT:-8765}:8080"
     read_only: true
     cap_drop:
       - ALL
