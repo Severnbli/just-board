@@ -4,7 +4,7 @@ Just Board is a self-hosted web app for making simple drawings with shapes and c
 
 ## Self-hosting
 
-Run `docker compose up -d` on your server to start the Docker Hub image. Configure a reverse proxy on the same host to forward HTTPS requests for your domain to port 8765. Set `WHITEBOARD_PORT` when starting Compose to use a different host port.
+Run `docker compose up -d` on your server to start the Docker Hub image. Configure a reverse proxy on the same host to forward HTTPS requests for your domain to port 8765. Set `JUST_BOARD_PORT` when starting Compose to use a different host port.
 
 To run a local build from the repository, run `docker build -t severnbli/just-board:latest .` followed by `docker compose up -d --pull never`.
 

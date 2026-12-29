@@ -28,7 +28,9 @@ const randomCurve = document.querySelector('#randomCurve')
 const remove = document.querySelector('#remove')
 const status = document.querySelector('output')
 const coordinates = document.querySelector('#coordinates')
-const key = 'whiteboard:' + (new URLSearchParams(location.search).get('board') || 'default')
+const boardName = new URLSearchParams(location.search).get('board') || 'default'
+const key = 'just-board:' + boardName
+const legacyKey = 'whiteboard:' + boardName
 const viewKey = 'view:' + key
 const toolKey = 'tool:' + key
 let shapes = []
@@ -42,7 +44,7 @@ let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 let placingWithRightButton = false
 
 try {
-  shapes = JSON.parse(localStorage.getItem(key)) || []
+  shapes = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(legacyKey)) || []
 } catch {
   status.textContent = 'Browser storage unavailable'
 }
@@ -50,7 +52,7 @@ try {
 if (!shapes.length) centerOrigin()
 
 try {
-  const saved = JSON.parse(sessionStorage.getItem(viewKey))
+  const saved = JSON.parse(sessionStorage.getItem(viewKey) ?? sessionStorage.getItem('view:' + legacyKey))
   if (shapes.length && saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
       Number.isFinite(saved.scale) && saved.scale >= 0.2 && saved.scale <= 4) {
     Object.assign(view, saved)
@@ -1329,7 +1331,7 @@ document.onkeydown = event => {
 let savedTools
 updateCoordinates()
 try {
-  savedTools = JSON.parse(sessionStorage.getItem(toolKey))
+  savedTools = JSON.parse(sessionStorage.getItem(toolKey) ?? sessionStorage.getItem('tool:' + legacyKey))
 } catch {
   // Use the default tools if session storage is unavailable or invalid.
 }
