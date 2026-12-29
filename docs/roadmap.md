@@ -2,11 +2,18 @@
 
 The shared drawings release supports verified email accounts, teams and drawings across devices. The milestones below describe the implementation and release checks.
 
-## Preview setup
+## Production and local testing
+
+1. Document production on `severnbli@roccaforte:just-board` and verify the image published from `main`.
+2. Add a local editor with browser storage for testing drawing tools without an account.
+
+Both PRs target `dev`. See the [deployment guide](../README.md#deployment) for release and verification steps.
+
+## Production setup
 
 - [x] Configure the VPS environment for the existing Turnstile widget, SMTP and HTTPS origin.
 - [x] Enable the Nginx site and proxy HTTPS to the Compose service on `127.0.0.1:8765`.
-- [x] Start the preview and verify that [Just Board](https://just-board.severnbli.dev/) serves the editor and WebAssembly over HTTPS.
+- [x] Start production and verify that [Just Board](https://just-board.severnbli.dev/) serves the editor and WebAssembly over HTTPS.
 
 Live email delivery and Turnstile verification require the HTTPS deployment.
 
