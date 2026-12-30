@@ -27,6 +27,7 @@ The shared editor stores drawings in SQLite and sends sign-in codes by email. Yo
    - Set `USER_STORAGE_LIMIT` to a size such as `10MB` (default), `0.5GB` or `10MiB` per account. All owned drawings count, including edits by collaborators. Copies count toward the account creating them. The 2 MiB limit per save still applies.
    - With `TURNSTILE_ENABLED=true` (the default), configure Turnstile for that hostname and copy the widget’s site key and secret into `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. Set `TURNSTILE_ENABLED=false` to skip the widget and ignore both keys. Email verification and rate limits stay active.
    - Set `CODE_DIGEST_KEY` to the generated key and keep it across restarts.
+   - Set `EMAIL_LIMIT` to the maximum number of sign-in and invitation emails the server may attempt in 15 minutes (default 100). Set `INVITE_SENDER_LIMIT` and `INVITE_RECIPIENT_LIMIT` for invitations per sender and recipient in the same rolling window (defaults 20 and 5). Resends count toward all three limits. Set `INVITE_RESEND_SECONDS` to 1–900 seconds between invitations to the same address (default 60).
    - Enter your provider’s `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD`. Set `SMTP_TLS_MODE` to `starttls` or `implicit` as required by your provider. Use an authorized sender address for `SMTP_FROM`.
 
 3. Start the server using the published image.
@@ -38,6 +39,6 @@ The shared editor stores drawings in SQLite and sends sign-in codes by email. Yo
    ```
 
 4. Configure your HTTPS proxy to forward requests to `http://127.0.0.1:8765` and preserve the original `Host` header. If you set `JUST_BOARD_PORT` in `.env`, use that port instead.
-5. Open `/login` on your domain, request an email code and sign in. Choose a nickname and create a drawing. Reload the page to verify that the drawing was saved.
+5. Open `/login` on your domain, request an email code and sign in. Choose a nickname and create a board. Reload the page to verify that the board was saved.
 
 Compose stores the database in the `board-data` volume. See [backup and restore](docs/deployment.md#backup-and-restore) for instructions.

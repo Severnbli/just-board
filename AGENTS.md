@@ -26,6 +26,16 @@ Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating 
 
 After changing the app, rebuild the embedded assets, restart the service and verify the affected behavior in a browser.
 
+# Management UI
+
+Use Boards in user-facing text. Keep existing drawing routes and storage keys compatible. In the signed-in editor, use the Just Board menu for Boards, Sharing and Account. Local mode has a single browser-local board.
+
+Use the shared colors, typography, controls and `.panel` styles in [ui.css](internal/web/assets/ui.css). Use native popovers for menus and modal dialogs for Sharing and destructive confirmations. Give each control an accessible name. Keep keyboard focus in the active dialog and let Escape dismiss it. Keep editor shortcuts out of management controls.
+
+Show feedback near the action in a `.notice` with `role="status"`. Use the fixed messages in [pages.go](cmd/just-board/pages.go) for redirects and update the same status region in place for popup submissions. Keep errors visible and preserve inputs on failure. Show the remaining resend delay on the disabled button without announcing every tick. Enforce permissions and limits on the server.
+
+Keep users on the current management page after edits. Only first-time nickname setup should follow the validated return path. Check signed-in flows with a test account because local mode has no account, team or sharing controls.
+
 # Inspector
 
 Add read-only information to the inspector only when the user explicitly requests it.

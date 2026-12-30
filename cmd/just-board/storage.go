@@ -38,7 +38,14 @@ func parseStorageLimit(value string) (int64, error) {
 	return 0, fmt.Errorf("USER_STORAGE_LIMIT must specify a positive whole number of bytes, such as 10MB or 0.5GB")
 }
 
+type mailLimits struct {
+	total, senderLimit, recipient, delay int
+}
+
+var defaultMailLimits = mailLimits{total: 100, senderLimit: 20, recipient: 5, delay: 60}
+
 type settings struct {
+	mailLimits
 	storageLimit                                            int64
 	registrationDisabled                                    bool
 	origin, siteKey, secret, digestKey                      string
@@ -46,7 +53,19 @@ type settings struct {
 }
 
 func loadSettings() (settings, error) {
-	var c settings
+	c := settings{mailLimits: defaultMailLimits}
+	for key, field := range map[string]*int{
+		"EMAIL_LIMIT": &c.total, "INVITE_SENDER_LIMIT": &c.senderLimit,
+		"INVITE_RECIPIENT_LIMIT": &c.recipient, "INVITE_RESEND_SECONDS": &c.delay,
+	} {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 || key == "INVITE_RESEND_SECONDS" && n > 900 {
+				return c, fmt.Errorf("invalid %s", key)
+			}
+			*field = n
+		}
+	}
 	for name, target := range map[string]*string{
 		"PUBLIC_ORIGIN":   &c.origin,
 		"CODE_DIGEST_KEY": &c.digestKey, "SMTP_HOST": &c.smtpHost, "SMTP_PORT": &c.smtpPort,

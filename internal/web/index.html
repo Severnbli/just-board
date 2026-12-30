@@ -27,7 +27,12 @@
   </div>
 </main>
 <nav id="historyTools" aria-label="History">
-  <strong class="brand">Just Board</strong>
+  <button class="brand" popovertarget="boardMenu" aria-label="Just Board menu"><span>Just Board</span></button>
+  <div id="boardMenu" class="panel" popover>
+    <a href="/drawings">Boards</a>
+    <button type="button" data-share>Sharing</button>
+    <a href="/account">Account</a>
+  </div>
   <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11 9 17M3 11H15a6 6 0 0 1 6 6"/></svg>
   </button>
@@ -179,12 +184,13 @@
 <footer>
   <span id="coordinates"></span>
   <output></output>
-  <div class="navigation"><a href="/drawings">Drawings</a><a href="?share=1">Sharing</a></div>
+
   <div id="conflict" hidden>
     <button id="reloadLatest">Reload latest</button>
-    <button id="saveCopy">Save my changes as a new drawing</button>
+    <button id="saveCopy">Save my changes as a new board</button>
   </div>
 </footer>
+<script src="/assets/pages.js"></script>
 <script src="/assets/wasm_exec.js"></script>
 <script type="module" src="/assets/app.js"></script>
 </html>

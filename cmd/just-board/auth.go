@@ -83,6 +83,10 @@ func limit(tx *sql.Tx, kind, subject string, max, delay int) bool {
 	return err == nil
 }
 
+func (a *app) allowEmail(tx *sql.Tx) bool {
+	return limit(tx, "outgoing-email", "", a.total, 0)
+}
+
 func cookie(w http.ResponseWriter, name, value string, seconds int) {
 	http.SetCookie(w, &http.Cookie{Name: "__Host-" + name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: seconds})
 }
@@ -136,6 +140,10 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 		return
 	}
 	if !a.allowSignIn(w, tx, email) {
+		return
+	}
+	if !a.allowEmail(tx) {
+		http.Error(w, "Email limit reached. Try again in 15 minutes.", 429)
 		return
 	}
 	_, err = tx.Exec("INSERT OR REPLACE INTO challenges(id,email,digest,expires) VALUES(?,?,?,?)", id, email, a.digest(id, email, code), time.Now().Unix()+600)
@@ -293,7 +301,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/login":
 			render(w, "login", map[string]string{"origin": a.origin, "siteKey": a.siteKey})
 			return
-		case "/assets/login.js", "/assets/pages.css", "/assets/ui.css":
+		case "/assets/pages.js", "/assets/login.js", "/assets/pages.css", "/assets/ui.css":
 			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 			return
 		}
@@ -347,7 +355,11 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(503)
 				return
 			}
-			http.Redirect(w, r, nextPath(r.PostForm.Get("next")), 303)
+			target := "/account?notice=saved"
+			if u.nickname == "" {
+				target = nextPath(r.PostForm.Get("next"))
+			}
+			http.Redirect(w, r, target, 303)
 			return
 		}
 		a.account(w, r, u)

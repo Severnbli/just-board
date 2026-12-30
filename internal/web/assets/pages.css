@@ -11,7 +11,7 @@ main {
   padding: 28px clamp(14px, 4vw, 36px);
 }
 main:has(#request) { max-width: 420px; margin-top: 6vh }
-header, form:not([hidden]), article {
+header, article {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -29,52 +29,6 @@ section {
   box-shadow: var(--shadow);
   padding: clamp(18px, 4vw, 36px);
 }
-h1, h2, h3 { letter-spacing: -.035em; margin: 0 0 18px }
-h1 { font-size: 26px }
-h2 {
-  margin-top: 30px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-  font-size: 20px;
-}
-h3 { margin-top: 24px; font-size: 16px }
-p { color: var(--muted) }
-form { margin: 14px 0 }
-label {
-  flex: 1 1 220px;
-  min-width: 0;
-  color: var(--muted);
-  font-weight: 600;
-}
-input, select {
-  display: block;
-  max-width: 100%;
-  border: 1px solid #b9c4d6;
-  border-radius: 9px;
-  color: var(--ink);
-  background: #fafbfe;
-  padding: 9px 12px;
-  min-height: 42px;
-  font-weight: 400;
-}
-input { width: 100%; margin-top: 6px }
-select { flex: 1 1 100px; min-width: 0 }
-button {
-  background: var(--accent);
-  color: white;
-  border-color: transparent;
-}
-button:enabled:hover { background: #3431ad; color: white }
-button:enabled:active { background: #282589 }
-button:is([value="remove"], [value="leave"], [value="cancel"], [value="revoke"]),
-form[action="/logout"] button {
-  background: white;
-  color: #a52e45;
-  border-color: #efd6dc;
-}
-button:is([value="remove"], [value="leave"], [value="cancel"], [value="revoke"]):enabled:hover,
-form[action="/logout"] button:enabled:hover { background: #fff0f2; color: #862238 }
-form[action="/logout"] { margin-top: 30px }
 article {
   align-items: center;
   border-top: 1px solid var(--line);
@@ -115,3 +69,22 @@ article span {
   form button:only-of-type { flex: 1 }
   .drawing { flex-basis: 100% }
 }
+article h3 { margin: 0 auto 0 0 }
+.pencil, .panel button.danger, #confirm button:first-of-type {
+  color: var(--ink);
+  background: white;
+  border-color: var(--line);
+}
+.pencil { padding: 10px }
+.pencil:enabled:hover, #confirm button:first-of-type:hover { background: var(--tint); color: var(--accent) }
+.panel button.danger { color: #a52e45; border-color: #efd6dc }
+.panel button.danger:hover { background: #fff0f2; color: #862238 }
+.edit {
+  width: min(320px, 100vw - 28px);
+  margin: 6px 0 0;
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+}
+.edit form { margin: 0 }
+.edit label { flex-basis: 100% }
+#confirm h2 { margin: 0; padding: 0; border: 0 }
