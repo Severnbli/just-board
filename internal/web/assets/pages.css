@@ -1,34 +1,117 @@
+@import "ui.css";
+
 body {
-  margin: 8vh auto;
-  padding: 0 1rem;
-  max-width: 32rem;
-  font: 16px/1.5 system-ui, sans-serif;
-  color: #17243b;
+  margin: 0;
   background: #f5f7fb;
+  overflow-wrap: anywhere;
 }
+main {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 28px clamp(14px, 4vw, 36px);
+}
+main:has(#request) { max-width: 420px; margin-top: 6vh }
+header, form:not([hidden]), article {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+header {
+  align-items: center;
+  margin-bottom: 28px;
+}
+.brand { margin-right: auto }
 section {
   background: white;
-  padding: 2rem;
-  border-radius: 12px;
-  box-shadow: 0 4px 24px #17243b12;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: clamp(18px, 4vw, 36px);
 }
-h1 { margin-top: 0; }
-input, button {
-  font: inherit;
-  padding: .6rem;
-  border-radius: 6px;
-  border: 1px solid #aeb8c9;
+h1, h2, h3 { letter-spacing: -.035em; margin: 0 0 18px }
+h1 { font-size: 26px }
+h2 {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  font-size: 20px;
 }
-input {
+h3 { margin-top: 24px; font-size: 16px }
+p { color: var(--muted) }
+form { margin: 14px 0 }
+label {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+input, select {
   display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin: .4rem 0 1rem;
+  max-width: 100%;
+  border: 1px solid #b9c4d6;
+  border-radius: 9px;
+  color: var(--ink);
+  background: #fafbfe;
+  padding: 9px 12px;
+  min-height: 42px;
+  font-weight: 400;
 }
+input { width: 100%; margin-top: 6px }
+select { flex: 1 1 100px; min-width: 0 }
 button {
-  background: #2456bd;
+  background: var(--accent);
   color: white;
-  cursor: pointer;
-  margin: .5rem 0;
+  border-color: transparent;
 }
-button:disabled { opacity: .55; }
+button:enabled:hover { background: #3431ad; color: white }
+button:enabled:active { background: #282589 }
+button:is([value="remove"], [value="leave"], [value="cancel"], [value="revoke"]),
+form[action="/logout"] button {
+  background: white;
+  color: #a52e45;
+  border-color: #efd6dc;
+}
+button:is([value="remove"], [value="leave"], [value="cancel"], [value="revoke"]):enabled:hover,
+form[action="/logout"] button:enabled:hover { background: #fff0f2; color: #862238 }
+form[action="/logout"] { margin-top: 30px }
+article {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+article:first-of-type { margin-top: 26px }
+article span {
+  color: var(--muted);
+  background: #f1f4f9;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 20px;
+}
+.drawing {
+  flex: 1 1 160px;
+  justify-content: start;
+  border: 0;
+  padding-left: 8px;
+  font-size: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.drawing::before {
+  content: "";
+  flex: 0 0 18px;
+  height: 18px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  background: var(--tint);
+}
+#request:not([hidden]), #verify:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) }
+#challenge { overflow: auto }
+[role=status]:empty { margin: 0 }
+@media (max-width: 540px) {
+  header { gap: 8px }
+  header a { padding-inline: 9px }
+  form label { flex-basis: 100% }
+  form button:only-of-type { flex: 1 }
+  .drawing { flex-basis: 100% }
+}

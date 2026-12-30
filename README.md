@@ -10,7 +10,7 @@ The editor saves one board in this browser profile at this exact origin. Reloadi
 
 ## Self-hosting
 
-The shared editor stores drawings in SQLite and sends sign-in codes by email. You’ll need Docker Compose, a domain pointing to your server, an HTTPS reverse proxy, a Cloudflare Turnstile widget and an SMTP account.
+The shared editor stores drawings in SQLite and sends sign-in codes by email. You’ll need Docker Compose, a domain pointing to your server, an HTTPS reverse proxy, an SMTP account and, by default, a Cloudflare Turnstile widget.
 
 1. Put [compose.yaml](compose.yaml) and [.env.example](.env.example) in the same directory on your server. From that directory, create a private configuration file and generate a random key.
 
@@ -23,7 +23,8 @@ The shared editor stores drawings in SQLite and sends sign-in codes by email. Yo
 2. Fill in `.env` with these settings.
 
    - Set `PUBLIC_ORIGIN` to your public HTTPS address, such as `https://board.example.org`, without a trailing slash.
-   - Configure Turnstile for that hostname and copy the widget’s site key and secret into `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`.
+   - Set `REGISTRATION_ENABLED=false` to allow only existing accounts to sign in. The default is `true`. On a fresh instance, register your first account before disabling registration. Apply changes with `docker compose up -d --force-recreate just-board`.
+   - With `TURNSTILE_ENABLED=true` (the default), configure Turnstile for that hostname and copy the widget’s site key and secret into `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. Set `TURNSTILE_ENABLED=false` to skip the widget and ignore both keys. Email verification and rate limits stay active.
    - Set `CODE_DIGEST_KEY` to the generated key and keep it across restarts.
    - Enter your provider’s `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD`. Set `SMTP_TLS_MODE` to `starttls` or `implicit` as required by your provider. Use an authorized sender address for `SMTP_FROM`.
 

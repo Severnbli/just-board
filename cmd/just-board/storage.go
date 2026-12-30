@@ -14,6 +14,7 @@ import (
 )
 
 type settings struct {
+	registrationDisabled                                    bool
 	origin, siteKey, secret, digestKey                      string
 	smtpHost, smtpPort, tlsMode, username, password, sender string
 }
@@ -21,7 +22,7 @@ type settings struct {
 func loadSettings() (settings, error) {
 	var c settings
 	for name, target := range map[string]*string{
-		"PUBLIC_ORIGIN": &c.origin, "TURNSTILE_SITE_KEY": &c.siteKey, "TURNSTILE_SECRET": &c.secret,
+		"PUBLIC_ORIGIN":   &c.origin,
 		"CODE_DIGEST_KEY": &c.digestKey, "SMTP_HOST": &c.smtpHost, "SMTP_PORT": &c.smtpPort,
 		"SMTP_TLS_MODE": &c.tlsMode, "SMTP_USERNAME": &c.username, "SMTP_PASSWORD": &c.password, "SMTP_FROM": &c.sender,
 	} {
@@ -29,6 +30,24 @@ func loadSettings() (settings, error) {
 		if strings.TrimSpace(*target) == "" {
 			return c, fmt.Errorf("missing %s", name)
 		}
+	}
+	switch strings.TrimSpace(os.Getenv("REGISTRATION_ENABLED")) {
+	case "", "true":
+	case "false":
+		c.registrationDisabled = true
+	default:
+		return c, fmt.Errorf("REGISTRATION_ENABLED must be true or false")
+	}
+	switch strings.TrimSpace(os.Getenv("TURNSTILE_ENABLED")) {
+	case "", "true":
+		c.siteKey = strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY"))
+		c.secret = strings.TrimSpace(os.Getenv("TURNSTILE_SECRET"))
+		if c.siteKey == "" || c.secret == "" {
+			return c, fmt.Errorf("Turnstile requires TURNSTILE_SITE_KEY and TURNSTILE_SECRET")
+		}
+	case "false":
+	default:
+		return c, fmt.Errorf("TURNSTILE_ENABLED must be true or false")
 	}
 	u, err := url.Parse(c.origin)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || c.origin != "https://"+u.Host {

@@ -24,7 +24,7 @@ type app struct {
 	db *sql.DB
 	settings
 	verify func(string) bool
-	send   func(string, string, string) error
+	send   func(string, emailMessage) error
 }
 
 func token() string { return hex.EncodeToString([]byte(rand.Text())) }
@@ -95,10 +95,26 @@ func readCookie(r *http.Request, name string) string {
 	return c.Value
 }
 
+func (a *app) allowSignIn(w http.ResponseWriter, tx *sql.Tx, email string) bool {
+	if !a.registrationDisabled {
+		return true
+	}
+	var exists bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=?)", email).Scan(&exists); err != nil {
+		w.WriteHeader(503)
+		return false
+	}
+	if !exists {
+		http.Error(w, "New registrations are disabled", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 	email := emailAddress(r.PostForm.Get("email"))
 	challenge := r.PostForm.Get("token")
-	if email == "" || challenge == "" || !a.verify(challenge) {
+	if email == "" || (a.siteKey != "" && (challenge == "" || !a.verify(challenge))) {
 		http.Error(w, "Check your email and try the challenge again", 400)
 		return
 	}
@@ -119,12 +135,15 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 		http.Error(w, "Please wait before requesting another code", 429)
 		return
 	}
+	if !a.allowSignIn(w, tx, email) {
+		return
+	}
 	_, err = tx.Exec("INSERT OR REPLACE INTO challenges(id,email,digest,expires) VALUES(?,?,?,?)", id, email, a.digest(id, email, code), time.Now().Unix()+600)
 	if err != nil || tx.Commit() != nil {
 		w.WriteHeader(503)
 		return
 	}
-	if a.send(email, "Your Just Board sign-in code is "+code, code+"\n\nThis code expires in 10 minutes. If you did not request it, ignore this message.") != nil {
+	if a.send(email, emailMessage{Code: code}) != nil {
 		a.db.Exec("DELETE FROM challenges WHERE id=?", id)
 		http.Error(w, "Email delivery failed. Try again later.", 503)
 		return
@@ -158,6 +177,9 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 			return
 		}
 		http.Error(w, "Invalid or expired code", 400)
+		return
+	}
+	if !a.allowSignIn(w, tx, email) {
 		return
 	}
 	session := token()
@@ -218,7 +240,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "same-origin")
 	policy := "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'"
 	path := r.URL.Path
-	if path == "/login" {
+	if path == "/login" && a.siteKey != "" {
 		policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
 	}
 	w.Header().Set("Content-Security-Policy", policy)
@@ -252,7 +274,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/login":
 			render(w, "login", a.siteKey)
 			return
-		case "/assets/login.js", "/assets/pages.css":
+		case "/assets/login.js", "/assets/pages.css", "/assets/ui.css":
 			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 			return
 		}

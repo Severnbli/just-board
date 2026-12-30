@@ -21,7 +21,7 @@ func localEditor() http.Handler {
 		case "/assets/storage.js":
 			r.URL.Path = "/assets/local.js"
 		case "/", "/assets/app.js", "/assets/links.js", "/assets/snapshot.js",
-			"/assets/style.css", "/assets/board.wasm", "/assets/wasm_exec.js":
+			"/assets/style.css", "/assets/ui.css", "/assets/board.wasm", "/assets/wasm_exec.js":
 		default:
 			http.NotFound(w, r)
 			return
