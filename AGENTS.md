@@ -16,7 +16,9 @@ Leave deployment-specific values blank in the template. When refreshing a privat
 
 # Branches and releases
 
-Create a feature branch from `dev` for each change. Commit on the feature branch, push it and open a pull request targeting `dev`. Never commit directly to `dev` or `main`. When the user requests a release, open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
+Create a feature branch from `dev` for each change. Commit on the feature branch and push it. Never commit directly to `dev` or `main`.
+
+Open a pull request only when the user explicitly asks for one. Target `dev` for feature branches and `main` for releases from `dev`. If a pull request for those branches is already open, use it.
 
 Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against the target branch. Remove the prompts before submitting.
 
