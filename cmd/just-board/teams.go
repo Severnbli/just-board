@@ -154,7 +154,7 @@ func (a *app) invite(w http.ResponseWriter, tx *sql.Tx, u user, email string, te
 		return
 	}
 	if count, _ := result.RowsAffected(); count == 1 {
-		if a.send(email, "Your Just Board invitation", "Open your invitation within seven days.\r\n\r\n"+a.origin+"/invitations/"+id) != nil {
+		if a.send(email, emailMessage{Invitation: a.origin + "/invitations/" + id}) != nil {
 			a.db.Exec("DELETE FROM invitations WHERE id=?", id)
 		}
 	}

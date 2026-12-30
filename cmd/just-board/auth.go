@@ -24,7 +24,7 @@ type app struct {
 	db *sql.DB
 	settings
 	verify func(string) bool
-	send   func(string, string, string) error
+	send   func(string, emailMessage) error
 }
 
 func token() string { return hex.EncodeToString([]byte(rand.Text())) }
@@ -124,7 +124,7 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 		w.WriteHeader(503)
 		return
 	}
-	if a.send(email, "Your Just Board sign-in code is "+code, code+"\n\nThis code expires in 10 minutes. If you did not request it, ignore this message.") != nil {
+	if a.send(email, emailMessage{Code: code}) != nil {
 		a.db.Exec("DELETE FROM challenges WHERE id=?", id)
 		http.Error(w, "Email delivery failed. Try again later.", 503)
 		return

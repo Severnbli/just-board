@@ -45,7 +45,7 @@ func TestLogin(t *testing.T) {
 func checkLogin(t *testing.T, enabled bool) {
 	a := testApp(t)
 	var code string
-	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	a.send = func(to string, message emailMessage) error { code = message.Code; return nil }
 	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
 	if !enabled {
 		a.siteKey = ""
@@ -90,7 +90,7 @@ func checkLogin(t *testing.T, enabled bool) {
 func TestNicknameSubmission(t *testing.T) {
 	a := testApp(t)
 	var code string
-	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	a.send = func(to string, message emailMessage) error { code = message.Code; return nil }
 	issue := post(a, "/auth/code", url.Values{"email": {"a@example.org"}, "token": {"valid"}}, nil)
 	login := post(a, "/auth/verify", url.Values{"code": {code}}, issue.Result().Cookies()[0])
 	session := login.Result().Cookies()[1]
@@ -116,7 +116,7 @@ func TestNicknameSubmission(t *testing.T) {
 func TestChallengeLimits(t *testing.T) {
 	a := testApp(t)
 	var code string
-	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	a.send = func(to string, message emailMessage) error { code = message.Code; return nil }
 	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
 	result := post(a, "/auth/code", data, nil)
 	if result.Code != 204 {
@@ -142,8 +142,8 @@ func TestCodeLifecycle(t *testing.T) {
 	a := testApp(t)
 	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
 	var code string
-	a.send = func(to, subject, body string) error {
-		code = body[:6]
+	a.send = func(to string, message emailMessage) error {
+		code = message.Code
 		return nil
 	}
 	issue := func() *http.Cookie {
@@ -172,7 +172,7 @@ func TestCodeLifecycle(t *testing.T) {
 	if _, err := a.db.Exec("UPDATE attempts SET created=created-60"); err != nil {
 		t.Fatal(err)
 	}
-	a.send = func(to, subject, body string) error {
+	a.send = func(to string, message emailMessage) error {
 		return errors.New("delivery failed")
 	}
 	failed := post(a, "/auth/code", data, nil)
@@ -193,7 +193,7 @@ func TestCodeLifecycle(t *testing.T) {
 
 func TestSignInRateLimits(t *testing.T) {
 	a := testApp(t)
-	a.send = func(to, subject, body string) error { return nil }
+	a.send = func(to string, message emailMessage) error { return nil }
 	for i := 0; i <= 10; i++ {
 		data := url.Values{"email": {fmt.Sprintf("user%d@example.org", i)}, "token": {"valid"}}
 		want := 204
@@ -219,7 +219,7 @@ func TestSessionRestartAndLogout(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "test.db")
 	a := testAppAt(t, path)
 	var code string
-	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	a.send = func(to string, message emailMessage) error { code = message.Code; return nil }
 	issue := post(a, "/auth/code", url.Values{"email": {"a@example.org"}, "token": {"valid"}}, nil)
 	login := post(a, "/auth/verify", url.Values{"code": {code}}, issue.Result().Cookies()[0])
 	session := login.Result().Cookies()[1]
