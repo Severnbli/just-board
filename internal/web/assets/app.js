@@ -1,7 +1,7 @@
 import { drawing, key, saveSnapshot } from "/assets/storage.js"
 import {
-  applyBend, borderPoint, controls, cornerOffset, cornerRadius, faceEachOther,
-  nearestBorders, randomBend, randomizeLink, relativeControl, resolvePoint
+  borderPoint, controls, faceEachOther,
+  linkTouches, nearestBorders, randomizeLink, relativeControl, resolvePoint, snapTarget
 } from './links.js'
 import { prepareSnapshot } from './snapshot.js'
 
@@ -108,7 +108,7 @@ deselectAll.onclick = () => {
 
 selectAll.onclick = () => {
   menu.hidden = true
-  selected = shapes.filter(shape => shape.type !== 'link')
+  selected = [...shapes]
   activateMode('move')
 }
 
@@ -278,37 +278,29 @@ function activateMode(id) {
 
 for (const button of modes) button.onclick = () => activateMode(button.id)
 
-function pointAt(event, fallback) {
-  const x = (event.clientX - view.x) / view.scale
-  const y = (event.clientY - view.y) / view.scale
-  for (const shape of shapes.slice().reverse()) {
-    if (shape.type === 'link') continue
-    const u = (x - shape.x) / shape.size
-    const v = (y - shape.y) / shape.size
-    if (u < 0 || u > 1 || v < 0 || v > 1) continue
-    const offset = cornerOffset(shape, u, v)
-    if (Math.hypot(offset.x, offset.y) > cornerRadius(shape)) continue
-    shape.id ||= nextId++
-    return { id: shape.id, x: u, y: v }
+function pointAt(event) {
+  const position = {
+    x: (event.clientX - view.x) / view.scale,
+    y: (event.clientY - view.y) / view.scale
   }
-  if (fallback) {
-    const shape = shapes.find(item => item.id === fallback)
-    return { id: fallback, x: (x - shape.x) / shape.size, y: (y - shape.y) / shape.size }
-  }
-  return null
+  const target = snapTarget(shapes, position, 16 / view.scale)
+  if (!target) return position
+  const { shape, point } = target
+  shape.id ||= nextId++
+  return { ...point, id: shape.id }
 }
 
 function connect(event) {
   const point = pointAt(event)
-  if (!point) return
   if (!pendingPoint) {
     pendingPoint = point
     render()
     return
   }
-  if (pendingPoint.id === point.id) return
+  if (point.id && pendingPoint.id === point.id) return
   const from = { ...pendingPoint }
-  faceEachOther(shapes, from, point, true)
+  if (from.id && point.id) faceEachOther(shapes, from, point, true)
+  else nearestBorders(shapes, from, point)
   const first = resolvePoint(shapes, from)
   const second = resolvePoint(shapes, point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
@@ -318,6 +310,54 @@ function connect(event) {
   selected = [link]
   activateMode('move')
   save()
+}
+
+function linkMidpoint(link) {
+  const from = resolvePoint(shapes, link.from)
+  const to = resolvePoint(shapes, link.to)
+  if (link.variant === 'simple') return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  const [a, b] = controls(link, from, to)
+  // The cubic Bézier midpoint has weights 1, 3, 3, 1.
+  return {
+    x: (from.x + 3 * a.x + 3 * b.x + to.x) / 8,
+    y: (from.y + 3 * a.y + 3 * b.y + to.y) / 8
+  }
+}
+
+function titlePosition(link) {
+  const center = linkMidpoint(link)
+  const offset = link.titleOffset || { x: 0, y: fontSize(link) + 4 }
+  return { x: center.x + offset.x, y: center.y + offset.y }
+}
+
+function renderLinkTitle(link) {
+  const label = document.createElement('div')
+  label.className = 'linkTitle'
+  label.dataset.color = itemColor(link)
+  label.classList.toggle('selected', selected.includes(link))
+  label.textContent = link.title
+  label.style.fontSize = fontSize(link) + 'px'
+  const point = titlePosition(link)
+  position(label, point.x, point.y)
+  label.oncontextmenu = event => openMenu(event, link)
+  label.onpointerdown = event => {
+    if (event.button !== 0 || event.ctrlKey || viewer || document.querySelector('#move').ariaPressed !== 'true') {
+      start(event, link, false)
+      return
+    }
+    event.stopPropagation()
+    event.preventDefault()
+    if (drag) return
+    selected = [link]
+    const center = linkMidpoint(link)
+    drag = {
+      id: event.pointerId, link, key: 'titleOffset', x: event.clientX, y: event.clientY,
+      offset: { x: point.x - center.x, y: point.y - center.y }
+    }
+    board.setPointerCapture(event.pointerId)
+    render()
+  }
+  scene.append(label)
 }
 
 function renderLinks() {
@@ -343,10 +383,18 @@ function renderLinks() {
     const hit = path.cloneNode()
     hit.setAttribute('stroke', 'transparent')
     hit.setAttribute('stroke-width', 14 / view.scale)
+    if (selected.includes(link)) {
+      const outline = path.cloneNode()
+      outline.classList.add('linkOutline')
+      line.append(outline)
+    }
+    line.dataset.color = itemColor(link)
+    path.setAttribute('stroke', line.dataset.color)
     line.append(hit, path)
     line.onpointerdown = event => start(event, link, false)
     line.oncontextmenu = event => openMenu(event, link)
     scene.append(line)
+    if (link.title) renderLinkTitle(link)
   }
 }
 
@@ -356,36 +404,21 @@ function positionLinkTools() {
   linkTools.hidden = selected.length !== 1 || link.type !== 'link'
   if (linkTools.hidden) return
 
-  const from = resolvePoint(shapes, link.from)
-  const to = resolvePoint(shapes, link.to)
-  resetCurve.hidden = link.variant !== 'simple'
+  resetCurve.hidden = (!link.from.id && !link.to.id) || link.variant !== 'simple'
   randomCurve.hidden = link.variant === 'simple'
-  if (link.variant === 'simple') {
-    position(linkTools, view.x + (from.x + to.x) * view.scale / 2,
-      view.y + (from.y + to.y) * view.scale / 2)
-    return
-  }
-  const [a, b] = controls(link, from, to)
-  // The cubic Bézier midpoint has weights 1, 3, 3, 1.
-  const x = (from.x + 3 * a.x + 3 * b.x + to.x) / 8
-  const y = (from.y + 3 * a.y + 3 * b.y + to.y) / 8
-  position(linkTools, view.x + x * view.scale, view.y + y * view.scale)
+  const center = linkMidpoint(link)
+  position(linkTools, view.x + center.x * view.scale, view.y + center.y * view.scale)
 }
 
-function movedLinks() {
-  const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
+function movedLinks(ids) {
   return shapes.filter(link => link.type === 'link' && !link.manual && (ids.has(link.from.id) || ids.has(link.to.id)))
-}
-
-function updateMovedLinks() {
-  for (const link of movedLinks()) faceEachOther(shapes, link.from, link.to, true)
 }
 
 linkTools.onpointerdown = event => event.stopPropagation()
 linkTools.onclick = () => {
   if (drag || preview || linkTools.hidden) return
   const [link] = selected
-  delete link.manual
+  if (link.from.id && link.to.id) delete link.manual
   nearestBorders(shapes, link.from, link.to)
   randomizeLink(shapes, link)
   render()
@@ -433,14 +466,15 @@ const figureName = document.querySelector('#figureName')
 const linkType = document.querySelector('#linkType')
 
 linkType.onchange = () => {
-  const [link] = selected
-  if (link?.type !== 'link' || link.variant === linkType.value) return
-  link.variant = linkType.value
-  if (link.variant === 'simple') {
-    delete link.startControl
-    delete link.endControl
-  } else {
-    randomizeLink(shapes, link)
+  for (const link of selected) {
+    if (link.type !== 'link' || link.variant === linkType.value) continue
+    link.variant = linkType.value
+    if (link.variant === 'simple') {
+      delete link.startControl
+      delete link.endControl
+    } else {
+      randomizeLink(shapes, link)
+    }
   }
   render()
   save()
@@ -451,8 +485,82 @@ linkType.onkeydown = event => event.stopPropagation()
 const properties = document.querySelector('#properties')
 const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
 
+const fillControls = document.querySelector('#fillControls')
+const defaultColor = document.querySelector('#defaultColor')
+const pickColor = document.querySelector('#pickColor')
+const samplePreview = document.querySelector('#samplePreview')
+if (window.EyeDropper) pickColor.title = 'Pick color (Shift+click to sample the screen)'
+const presets = document.querySelector('#colorPresets')
+for (const color of ['#ffffff', '#c9e6ff', '#b9ebd0', '#ffe2ac', '#ffb9b9', '#d4c2ff', '#51667f', '#19253d']) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.title = color
+  button.setAttribute('aria-label', color)
+  button.style.setProperty('--swatch', color)
+  button.onclick = () => setColors(() => color)
+  presets.append(button)
+}
+
+function sampleColor(target) {
+  return target.closest('[data-color]')?.dataset.color || '#f9fafc'
+}
+
+function sampling(active) {
+  samplePreview.hidden = true
+  board.classList.toggle('sampling', active)
+  pickColor.ariaPressed = String(active)
+}
+
+pickColor.onclick = async event => {
+  if (board.classList.contains('sampling')) {
+    sampling(false)
+    return
+  }
+  if (event.shiftKey && window.EyeDropper) {
+    try {
+      const { sRGBHex } = await new EyeDropper().open()
+      setColors(() => sRGBHex)
+      return
+    } catch (error) {
+      if (error.name === 'AbortError') return
+    }
+  }
+  sampling(true)
+}
+
+document.addEventListener('pointerdown', event => {
+  if (!board.classList.contains('sampling') || pickColor.contains(event.target)) return
+  sampling(false)
+  if (!board.contains(event.target)) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  setColors(() => sampleColor(event.target))
+}, true)
+
+function itemColor(shape) {
+  if (/^#[0-9a-f]{6}$/i.test(shape.color)) return shape.color.toLowerCase()
+  if (shape.type === 'link') return '#51667f'
+  return shape.type === 'circle' ? '#c9e6ff' : '#ffe2ac'
+}
+
+function setColors(colorFor) {
+  if (!selected.length) return
+  for (const shape of selected) {
+    const color = colorFor()
+    if (color) shape.color = color
+    else delete shape.color
+  }
+  render()
+  save()
+}
+
+document.querySelector('#randomColor').onclick = () => {
+  setColors(() => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0'))
+}
+defaultColor.onclick = () => setColors(() => null)
+
 function fontSize(shape, field = 'title') {
-  return shape[field + 'FontSize'] ?? shape.fontSize ?? Math.min(16, shape.size / 6)
+  return shape[field + 'FontSize'] ?? shape.fontSize ?? (shape.type === 'link' ? 16 : Math.min(16, shape.size / 6))
 }
 
 function commitInspector() {
@@ -468,41 +576,70 @@ function showInput(input, value) {
   input.value = typeof value === 'number' ? rounded(value) : value ?? ''
 }
 
+function positionBounds() {
+  const figures = selectionBounds()
+  if (!selected.some(item => item.type === 'link')) return figures
+  let { left, top } = figures
+  let right = Number.isFinite(left) ? left + figures.width : -Infinity
+  let bottom = Number.isFinite(top) ? top + figures.height : -Infinity
+  for (const path of scene.querySelectorAll('.connector.selected path:last-child')) {
+    const box = path.getBBox()
+    left = Math.min(left, box.x)
+    top = Math.min(top, box.y)
+    right = Math.max(right, box.x + box.width)
+    bottom = Math.max(bottom, box.y + box.height)
+  }
+  return { left, top, width: right - left, height: bottom - top }
+}
+
 function renderInspector() {
   inspector.hidden = !selected.length
   if (!selected.length) return
-  const [first] = selected
-  const group = selected.length > 1
-  const link = first.type === 'link'
-  properties.hidden = link
-  linkType.parentElement.hidden = !link
-  if (link) {
-    figureName.textContent = 'Link'
-    linkType.value = first.variant === 'simple' ? 'simple' : 'curved'
+  const figures = selected.filter(shape => shape.type !== 'link')
+  const links = selected.filter(shape => shape.type === 'link')
+  const first = figures[0]
+  const group = figures.length > 1
+  linkType.parentElement.hidden = !!figures.length
+  if (!figures.length) {
+    const variant = links[0].variant
+    linkType.value = links.every(link => link.variant === variant) ? variant : ''
+  }
+  const bounds = positionBounds()
+  const centered = group || links.length > 0
+  showInput(inputs.x, bounds.left + (centered ? bounds.width / 2 : 0))
+  showInput(inputs.y, -(bounds.top + (centered ? bounds.height / 2 : 0)))
+  document.querySelector('#singleSize').hidden = group || !!links.length
+  document.querySelector('#groupSize').hidden = !group || !!links.length
+  const color = itemColor(selected[0])
+  inputs.color.value = color
+  const label = links.length ? 'Color' : 'Fill color'
+  const uniform = selected.every(item => itemColor(item) === color)
+  fillControls.querySelector('span').textContent = uniform ? label : label + ' (Mixed)'
+  for (const button of presets.children) button.ariaPressed = String(uniform && button.title === color)
+  defaultColor.disabled = !selected.some(item => item.color)
+  const title = selected[0].title || ''
+  showInput(inputs.title, selected.every(item => (item.title || '') === title) ? title : undefined)
+  const font = fontSize(selected[0])
+  showInput(inputs.titleFontSize, selected.every(item => fontSize(item) === font) ? font : undefined)
+  if (links.length) {
+    inputs.description.closest('.textFields').hidden = true
+    inputs.roundness.parentElement.hidden = true
+    figureName.textContent = figures.length ? 'Mixed' : links.length === 1 ? 'Link' : 'Links'
     return
   }
-  const figures = selected.filter(shape => shape.type !== 'link')
-  const type = selected.every(shape => shape.type === first.type) ? first.type : 'mixed'
+  const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
-  const bounds = selectionBounds()
-  document.querySelector('#singleSize').hidden = group
-  document.querySelector('#groupSize').hidden = !group
-  showInput(inputs.x, bounds.left + (group ? bounds.width / 2 : 0))
-  showInput(inputs.y, -(bounds.top + (group ? bounds.height / 2 : 0)))
   showInput(inputs.size, first.size)
   inputs.width.min = rounded(bounds.width * 24 / bounds.smallest)
   inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
   showInput(inputs.width, bounds.width)
   showInput(inputs.height, bounds.height)
-  const title = first.title || ''
-  showInput(inputs.title, figures.every(shape => (shape.title || '') === title) ? title : undefined)
   inputs.description.closest('.textFields').hidden = !figures.every(shape => shape.variant === 'note')
   const description = first.description || ''
   showInput(inputs.description, figures.every(shape => (shape.description || '') === description) ? description : undefined)
-  for (const field of ['title', 'description']) {
-    const font = fontSize(first, field)
-    showInput(inputs[field + 'FontSize'], figures.every(shape => fontSize(shape, field) === font) ? font : undefined)
-  }
+  const descriptionFont = fontSize(first, 'description')
+  showInput(inputs.descriptionFontSize, figures.every(shape => fontSize(shape, 'description') === descriptionFont) ?
+    descriptionFont : undefined)
   inputs.roundness.parentElement.hidden = type !== 'square'
   const roundness = first.roundness ?? 0
   showInput(inputs.roundness, figures.every(shape => (shape.roundness ?? 0) === roundness) ? roundness : undefined)
@@ -511,6 +648,7 @@ function renderInspector() {
 function resizeSelection(bounds, positions, scale) {
   boardCore.resize(bounds, positions, selected, scale)
   selected.forEach((shape, index) => {
+    if (shape.type === 'link') return
     const original = positions[index]
     const ratio = shape.size / original.size
     for (const field of ['title', 'description']) {
@@ -526,23 +664,24 @@ function applyProperty(input) {
   const name = input.name
   const value = input.valueAsNumber
   const figures = selected.filter(shape => shape.type !== 'link')
-  if (name === 'title' || name === 'description') {
-    for (const shape of figures) shape[name] = input.value.trim()
+  if (name === 'color' || name === 'title' || name === 'description') {
+    for (const shape of selected) shape[name] = input.value.trim()
   } else if (!Number.isFinite(value) || !input.validity.valid) {
     renderInspector()
     return
   } else if (name.endsWith('FontSize') || name === 'roundness') {
-    for (const shape of figures) shape[name] = value
+    for (const shape of selected) shape[name] = value
   } else {
-    const bounds = selectionBounds()
     if (name === 'x' || name === 'y') {
+      const bounds = positionBounds()
       const start = name === 'x' ? bounds.left : bounds.top
       const extent = name === 'x' ? bounds.width : bounds.height
       const target = name === 'y' ? -value : value
-      const offset = target - start - (figures.length > 1 ? extent / 2 : 0)
-      for (const shape of figures) shape[name] += offset
-      updateMovedLinks()
+      const centered = selected.length > 1 || !figures.length
+      const offset = target - start - (centered ? extent / 2 : 0)
+      translate(movingItems(), name === 'x' ? offset : 0, name === 'y' ? offset : 0)
     } else {
+      const bounds = selectionBounds()
       const extent = name === 'height' ? bounds.height : bounds.width
       resizeSelection(bounds, selected.map(shape => ({ ...shape })), value / extent)
     }
@@ -566,14 +705,17 @@ properties.onpointerdown = event => {
   const extent = input === inputs.height ? bounds.height :
     input === inputs.width || input === inputs.size ? bounds.width : null
   const field = input === inputs.descriptionFontSize ? 'description' : 'title'
-  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0], field)
+  const first = selected[0]
+  const initial = input === inputs.roundness ? first.roundness ?? 0 : first && fontSize(first, field)
+  const movement = ['x', 'y'].includes(input.name) ? movingItems() : null
   adjustment = {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
     value: extent ?? (input.value === '' ? initial : input.valueAsNumber),
     minimum: extent ? extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
-    originals: selected.map(shape => ({ ...shape })),
-    links: ['x', 'y'].includes(input.name) ? movedLinks().map(link => ({
+    originals: movement ? [] : selected.map(shape => ({ ...shape })),
+    movement,
+    links: movement ? movement.links.map(link => ({
       link, from: { ...link.from }, to: { ...link.to }
     })) : [],
     moved: false
@@ -604,6 +746,12 @@ function updateAdjustment(event) {
     render()
     return
   }
+  if (adjustment.movement) {
+    const offset = rounded(value) - adjustment.value
+    translate(adjustment.movement, input === inputs.x ? offset : 0, input === inputs.y ? -offset : 0)
+    render()
+    return
+  }
   selected.forEach((shape, index) => Object.assign(shape, originals[index]))
   input.value = rounded(value)
   applyProperty(input)
@@ -621,12 +769,13 @@ document.addEventListener('mouseup', event => {
 })
 
 function finishAdjustment(cancel) {
-  const { input, id, originals, links, moved, extent } = adjustment
+  const { input, id, originals, links, moved, extent, movement: adjustmentMovement } = adjustment
   adjustment = null
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
-    selected.forEach((shape, index) => {
+    originals.forEach((original, index) => {
+      const shape = selected[index]
       if (extent) {
         for (const key of ['titleFontSize', 'descriptionFontSize']) {
           if (!Object.hasOwn(originals[index], key)) delete shape[key]
@@ -635,6 +784,9 @@ function finishAdjustment(cancel) {
       if (!Object.hasOwn(originals[index], input.name)) delete shape[input.name]
       Object.assign(shape, originals[index])
     })
+    if (adjustmentMovement) {
+      for (const { item, initial } of adjustmentMovement.items) Object.assign(item, initial)
+    }
     for (const { link, from, to } of links) Object.assign(link, { from, to })
     render()
   } else if (moved) {
@@ -655,6 +807,7 @@ properties.onlostpointercapture = event => {
 }
 
 properties.onkeydown = event => {
+  if (event.target.type === 'button') return
   event.stopPropagation()
   if (event.isComposing) return
   if (event.target === inputs.description && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) return
@@ -666,10 +819,9 @@ function render() {
   focusAll.disabled = !shapes.length
   focusSelection.disabled = !selected.length
   selectAll.disabled = !shapes.length
-  copy.disabled = !selected.some(item => item.type !== 'link')
-  bringToFront.disabled = sendToBack.disabled = copy.disabled
+  copy.disabled = !selected.length
+  bringToFront.disabled = sendToBack.disabled = !selected.some(item => item.type !== 'link')
   deselectAll.disabled = remove.disabled = !selected.length
-  renderInspector()
   scene.replaceChildren()
   // Draw all links below the figures, regardless of their position in the snapshot.
   renderLinks()
@@ -683,7 +835,16 @@ function render() {
     if (shape.type === 'link') continue
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
+    element.dataset.color = itemColor(shape)
     element.style.width = element.style.height = shape.size + 'px'
+    if (/^#[0-9a-f]{6}$/i.test(shape.color)) {
+      element.style.backgroundColor = shape.color
+      const [red, green, blue] = shape.color.slice(1).match(/../g).map(channel => parseInt(channel, 16))
+      const dark = red * 0.299 + green * 0.587 + blue * 0.114 < 128
+      element.style.color = dark ? 'white' : '#172033'
+      element.style.borderColor = dark ? '#dbe2ed' : '#536477'
+      if (shape.variant === 'note') element.style.backgroundImage = 'linear-gradient(currentColor, currentColor)'
+    }
     if (shape.roundness) element.style.borderRadius = shape.roundness / 2 + '%'
     if (shape.variant === 'note') {
       element.classList.add('note')
@@ -707,10 +868,12 @@ function render() {
     if (selected.includes(shape)) element.classList.add('selected')
     else if (linkedIds.has(shape.id)) element.classList.add('linked')
   }
-  if (selected.length && selected[0].type !== 'link' && document.querySelector('#move').ariaPressed === 'true') {
+  const figures = selected.filter(shape => shape.type !== 'link')
+  renderInspector()
+  if (figures.length && document.querySelector('#move').ariaPressed === 'true') {
     const bounds = selectionBounds()
     const { left, top, width, height } = bounds
-    if (selected.length > 1) {
+    if (figures.length > 1) {
       const outline = document.createElement('div')
       outline.className = 'groupBounds'
       position(outline, left, top)
@@ -721,8 +884,8 @@ function render() {
     const handle = document.createElement('div')
     handle.className = 'handle'
     position(handle, left + width, top + height)
-    handle.onpointerdown = event => start(event, selected[0], bounds)
-    handle.oncontextmenu = event => openMenu(event, selected[0])
+    handle.onpointerdown = event => start(event, figures[0], bounds)
+    handle.oncontextmenu = event => openMenu(event, figures[0])
     scene.append(handle)
   }
   if (pendingPoint) endpoint(pendingPoint, 'from')
@@ -749,9 +912,19 @@ function movePreview(event) {
   cursor = { x: event.clientX, y: event.clientY }
   updateCoordinates()
   if (preview) position(preview, cursor.x, cursor.y)
+  if (board.classList.contains('sampling')) {
+    samplePreview.hidden = !board.contains(event.target)
+    if (!samplePreview.hidden) {
+      samplePreview.style.backgroundColor = sampleColor(event.target)
+      const x = cursor.x + 50 <= innerWidth ? cursor.x + 16 : cursor.x - 50
+      const y = cursor.y + 50 <= innerHeight ? cursor.y + 16 : cursor.y - 50
+      position(samplePreview, x, y)
+    }
+  }
 }
 
 document.addEventListener('pointermove', movePreview)
+board.onpointerleave = () => { samplePreview.hidden = true }
 document.addEventListener('pointerdown', event => {
   movePreview(event)
   placingWithRightButton = false
@@ -838,11 +1011,13 @@ function editText(event) {
   input.id = 'titleInput'
   input.setAttribute('aria-label', 'Shape ' + field)
   input.value = shape[field] || ''
-  input.style.width = Math.max(100 / view.scale, shape.size * 0.85) + 'px'
+  input.style.width = Math.max(100 / view.scale, shape.type === 'link' ? 180 : shape.size * 0.85) + 'px'
   input.style.fontSize = fontSize(shape, field) + 'px'
   const center = note ? (description ? 0.65 : 0.15) : 0.5
   if (description) input.style.height = Math.max(50 / view.scale, shape.size * 0.6) + 'px'
-  position(input, shape.x + shape.size / 2, shape.y + shape.size * center)
+  const point = shape.type === 'link' ? titlePosition(shape) :
+    { x: shape.x + shape.size / 2, y: shape.y + shape.size * center }
+  position(input, point.x, point.y)
   input.onpointerdown = event => event.stopPropagation()
   input.oncontextmenu = event => event.stopPropagation()
   input.onkeydown = event => {
@@ -882,29 +1057,38 @@ sendToBack.onclick = () => moveLayers(false)
 copy.onclick = () => {
   const selection = new Set(selected)
   const figures = shapes.filter(shape => shape.type !== 'link' && selection.has(shape))
-  if (!figures.length) return
-  const ids = new Set(figures.map(shape => shape.id))
-  const links = shapes.filter(shape => shape.type === 'link' && ids.has(shape.from.id) && ids.has(shape.to.id))
+  if (!selected.length) return
+  const ids = new Set(figures.map(shape => shape.id).filter(Boolean))
+  const links = shapes.filter(shape => shape.type === 'link' &&
+    (selection.has(shape) || ids.has(shape.from.id) && ids.has(shape.to.id)))
+  const copyPoint = point => ids.has(point.id) ? point : resolvePoint(shapes, point)
+  const anchor = selected.find(item => item.type !== 'link') || selected[0]
   clipboard = {
-    anchor: figures.indexOf(selected[0]),
-    items: [...figures, ...links].map(shape => ({ ...shape }))
+    anchor: figures.length ? figures.indexOf(anchor) : links.indexOf(anchor),
+    selected: [...figures, ...links].map(shape => selection.has(shape)),
+    items: structuredClone([...figures, ...links.map(link => ({
+      ...link, from: copyPoint(link.from), to: copyPoint(link.to)
+    }))])
   }
   paste.disabled = false
   menu.hidden = true
 }
 paste.onclick = () => {
   const first = clipboard.items[clipboard.anchor]
-  const dx = menu.hidden ? 24 / view.scale :
-    (menuPoint.x - view.x) / view.scale - first.size / 2 - first.x
-  const dy = menu.hidden ? 24 / view.scale :
-    (menuPoint.y - view.y) / view.scale - first.size / 2 - first.y
+  const center = first.type === 'link' ?
+    { x: (first.from.x + first.to.x) / 2, y: (first.from.y + first.to.y) / 2 } :
+    { x: first.x + first.size / 2, y: first.y + first.size / 2 }
+  const dx = menu.hidden ? 24 / view.scale : (menuPoint.x - view.x) / view.scale - center.x
+  const dy = menu.hidden ? 24 / view.scale : (menuPoint.y - view.y) / view.scale - center.y
   const ids = new Map()
+  const pastePoint = point => point.id ? { ...point, id: ids.get(point.id) } :
+    { x: point.x + dx, y: point.y + dy }
   const pasted = clipboard.items.map(shape => {
     if (shape.type === 'link') {
       return {
         ...shape,
-        from: { ...shape.from, id: ids.get(shape.from.id) },
-        to: { ...shape.to, id: ids.get(shape.to.id) }
+        from: pastePoint(shape.from),
+        to: pastePoint(shape.to)
       }
     }
     const id = nextId++
@@ -912,7 +1096,7 @@ paste.onclick = () => {
     return { ...shape, id, x: shape.x + dx, y: shape.y + dy }
   })
   shapes.push(...pasted)
-  selected = pasted.filter(shape => shape.type !== 'link')
+  selected = pasted.filter((shape, index) => clipboard.selected[index])
   selected.unshift(...selected.splice(clipboard.anchor, 1))
   copy.click()
   render()
@@ -930,16 +1114,41 @@ remove.onclick = () => {
   save()
 }
 
-function moveEndpoint(point, dx, dy) {
-  const anchor = resolvePoint(shapes, point)
-  const x = anchor.x + dx
-  const y = anchor.y + dy
-  if (!point.id) return { x, y }
-  const shape = shapes.find(item => item.id === point.id)
-  const u = (x - shape.x) / shape.size
-  const v = (y - shape.y) / shape.size
-  if (u === 0.5 && v === 0.5) return point
-  return borderPoint(shape, u, v)
+function movingItems() {
+  const items = new Set(selected)
+  const ids = new Set()
+  for (const link of selected) {
+    if (link.type !== 'link') continue
+    if (link.from.id) ids.add(link.from.id)
+    if (link.to.id) ids.add(link.to.id)
+  }
+  if (ids.size) {
+    for (const shape of shapes) {
+      if (ids.has(shape.id)) items.add(shape)
+    }
+  }
+  for (const item of items) {
+    if (item.id) ids.add(item.id)
+  }
+  return {
+    items: [...items].map(item => ({ item, initial: { ...item } })),
+    links: movedLinks(ids).filter(link => !items.has(link))
+  }
+}
+
+function translate(movement, x, y) {
+  for (const { item, initial } of movement.items) {
+    if (item.type === 'link') {
+      for (const key of ['from', 'to']) {
+        const point = initial[key]
+        if (!point.id) item[key] = { x: point.x + x, y: point.y + y }
+      }
+    } else {
+      item.x = initial.x + x
+      item.y = initial.y + y
+    }
+  }
+  for (const link of movement.links) faceEachOther(shapes, link.from, link.to, true)
 }
 
 function start(event, shape, resize) {
@@ -959,11 +1168,6 @@ function start(event, shape, resize) {
     if (!shape) return
     if (selected.includes(shape)) {
       selected = selected.filter(item => item !== shape)
-    } else if (shape.type === 'link') {
-      if (selected.length) return
-      selected = [shape]
-    } else if (selected[0]?.type === 'link') {
-      selected = [shape]
     } else {
       selected.push(shape)
     }
@@ -975,7 +1179,9 @@ function start(event, shape, resize) {
   if (!pan && (selecting || !selected.includes(shape))) selected = shape ? [shape] : []
   board.classList.toggle('panning', pan)
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-    initial: pan ? {...view} : {...shape}, positions: selected.map(item => ({...item})),
+    initial: pan ? {...view} : {...shape},
+    positions: resize ? selected.map(item => ({...item})) : null,
+    movement: !pan && !resize && !selecting && shape ? movingItems() : null,
     initialShape: shape, selecting, resize, pan }
   if (event.button === 1) {
     drag.previousTool = document.querySelector('nav [aria-pressed="true"]').id
@@ -1006,6 +1212,13 @@ board.onpointermove = event => {
   const dy = event.clientY - drag.y
   if (drag.link) {
     if (dx || dy) {
+      if (drag.key === 'titleOffset') {
+        if (!drag.moved && Math.hypot(dx, dy) <= 4) return
+        drag.moved = true
+        drag.link.titleOffset = { x: drag.offset.x + dx / view.scale, y: drag.offset.y + dy / view.scale }
+        render()
+        return
+      }
       if (drag.key.endsWith('Control')) {
         const start = drag.key === 'startControl'
         const anchor = resolvePoint(shapes, drag.link[start ? 'from' : 'to'])
@@ -1018,8 +1231,7 @@ board.onpointermove = event => {
         render()
         return
       }
-      const point = pointAt(event, drag.link[drag.key].id)
-      if (!point) return
+      const point = pointAt(event)
       const other = resolvePoint(shapes, drag.link[drag.key === 'from' ? 'to' : 'from'])
       const target = resolvePoint(shapes, point)
       if (Math.hypot(target.x - other.x, target.y - other.y) < 1 / view.scale) return
@@ -1052,8 +1264,12 @@ board.onpointermove = event => {
     const top = Math.min(drag.y, event.clientY)
     const right = left + Math.abs(dx)
     const bottom = top + Math.abs(dy)
+    const box = {
+      min: { x: (left - view.x) / view.scale, y: (top - view.y) / view.scale },
+      max: { x: (right - view.x) / view.scale, y: (bottom - view.y) / view.scale }
+    }
     selected = shapes.filter(shape => {
-      if (shape.type === 'link') return false
+      if (shape.type === 'link') return linkTouches(shapes, shape, box, view.scale)
       const x = view.x + shape.x * view.scale
       const y = view.y + shape.y * view.scale
       const size = shape.size * view.scale
@@ -1074,29 +1290,9 @@ board.onpointermove = event => {
     const scale = 1 + 2 * (dx + dy) / ((width + height) * view.scale)
     resizeSelection(drag.resize, drag.positions, scale)
   } else {
-    selected.forEach((shape, index) => {
-      const initial = drag.positions[index]
-      if (shape.type === 'link') {
-        const from = moveEndpoint(initial.from, dx / view.scale, dy / view.scale)
-        const to = moveEndpoint(initial.to, dx / view.scale, dy / view.scale)
-        const a = resolvePoint(shapes, from)
-        const b = resolvePoint(shapes, to)
-        if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
-        if (!drag.bend && Math.hypot(dx, dy) <= 4) return
-        if (shape.variant === 'simple' || initial.manual) {
-          Object.assign(shape, { from, to, manual: true })
-          return
-        }
-        // Keep one random sample throughout the drag, including pointer release.
-        drag.bend ||= randomBend()
-        const moved = { from, to, manual: true }
-        if (applyBend(shapes, moved, drag.bend)) Object.assign(shape, moved)
-        return
-      }
-      shape.x = initial.x + dx / view.scale
-      shape.y = initial.y + dy / view.scale
-    })
-    if (drag.initialShape.type !== 'link') updateMovedLinks()
+    const x = dx / view.scale
+    const y = dy / view.scale
+    translate(drag.movement, x, y)
   }
   render()
 }
@@ -1105,14 +1301,18 @@ board.onpointerup = event => {
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
   if (drag.link) {
     board.onpointermove(event)
-    return
+    if (drag.key !== 'titleOffset' || drag.moved) {
+      lastClick = null
+      return
+    }
+  } else {
+    if (drag.selecting || (drag.initialShape?.type === 'link' && !drag.hold)) board.onpointermove(event)
+    if (drag.previousMode || drag.box || distance > 4 || !selected.length) {
+      lastClick = null
+      return
+    }
+    selected = [drag.initialShape]
   }
-  if (drag.selecting || (drag.initialShape?.type === 'link' && !drag.hold)) board.onpointermove(event)
-  if (drag.initialShape?.type === 'link' || drag.previousMode || drag.box || distance > 4 || !selected.length) {
-    lastClick = null
-    return
-  }
-  selected = [drag.initialShape]
   render()
   // Pointer capture and rendering replace the original click target.
   if (lastClick?.shape === selected[0] && event.timeStamp - lastClick.time < 500) {
@@ -1140,6 +1340,11 @@ const toolShortcuts = {
   KeyQ: 'select', KeyW: 'move', KeyE: 'pan'
 }
 document.addEventListener('keydown', event => {
+  if (board.classList.contains('sampling')) {
+    if (event.key === 'Escape') sampling(false)
+    event.stopPropagation()
+    return
+  }
   if (adjustment) {
     event.stopPropagation()
     if (event.key === 'Escape') finishAdjustment(true)

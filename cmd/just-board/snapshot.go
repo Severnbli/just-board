@@ -16,10 +16,10 @@ type point struct {
 	X, Y float64
 }
 type shape struct {
-	Type, Variant, Title, Description                         string
+	Type, Variant, Title, Description, Color                  string
 	ID                                                        int
 	X, Y, Size, Roundness, TitleFontSize, DescriptionFontSize float64
-	From, To, StartControl, EndControl                        *point
+	From, To, StartControl, EndControl, TitleOffset           *point
 	RelativeControls, Manual                                  bool
 }
 
@@ -32,19 +32,36 @@ func bounded(values ...float64) bool {
 	return true
 }
 
+func validColor(color string) bool {
+	if color == "" {
+		return true
+	}
+	if len(color) != 7 || color[0] != '#' {
+		return false
+	}
+	_, err := strconv.ParseUint(color[1:], 16, 24)
+	return err == nil
+}
+
 func validSnapshot(shapes []shape) bool {
 	if shapes == nil || len(shapes) > 5000 {
 		return false
 	}
 	ids := map[int]bool{}
 	for _, s := range shapes {
+		if !validColor(s.Color) || len(s.Title) > 4096 || !bounded(s.TitleFontSize) || s.TitleFontSize < 0 {
+			return false
+		}
 		if s.Type == "link" {
+			if s.TitleOffset != nil && !bounded(s.TitleOffset.X, s.TitleOffset.Y) {
+				return false
+			}
 			continue
 		}
 		if s.Type != "circle" && s.Type != "square" || s.Variant != "" && (s.Type != "square" || s.Variant != "note") {
 			return false
 		}
-		if !bounded(s.X, s.Y, s.Size, s.TitleFontSize, s.DescriptionFontSize) || s.Size <= 0 || s.Roundness < 0 || s.Roundness > 100 || s.TitleFontSize < 0 || s.DescriptionFontSize < 0 || len(s.Title) > 4096 || len(s.Description) > 65536 {
+		if !bounded(s.X, s.Y, s.Size, s.DescriptionFontSize) || s.Size <= 0 || s.Roundness < 0 || s.Roundness > 100 || s.DescriptionFontSize < 0 || len(s.Description) > 65536 {
 			return false
 		}
 		if s.ID < 0 || s.ID > 1e9 || ids[s.ID] {
@@ -70,7 +87,7 @@ func validSnapshot(shapes []shape) bool {
 				return false
 			}
 		}
-		if !ids[s.From.ID] || !ids[s.To.ID] {
+		if s.From.ID != 0 && !ids[s.From.ID] || s.To.ID != 0 && !ids[s.To.ID] {
 			return false
 		}
 	}

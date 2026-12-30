@@ -42,35 +42,38 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 | --- | --- | --- |
 | 1 | Circle | Place a circle centered on the pointer. |
 | 2 | Square | Place a square centered on the pointer. |
-| 3 | Link | Click two figures to connect them. |
+| 3 | Link | Click two points to place a link. |
 | Q | Select | Click a shape or drag a selection box. |
 | W | Move | Drag a shape, selection or link. |
 | E | Pan | Drag the board. |
 
 ## Shapes and selection
 
-In Move, Select or Pan, Ctrl+left-click a shape to toggle it in the selection. Selecting a shape clears any selected link. Ctrl+left-click a link to toggle it when no shapes are selected. Ctrl+left-click on blank space keeps the selection.
+In Move, Select or Pan, Ctrl+left-click a shape or link to toggle it in the selection. You can select any combination of shapes and links. Ctrl+left-click on blank space keeps the selection.
 
 Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
 While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
 
-Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or left-drag a box around shapes. The box selects any shape whose bounds it touches. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
+Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or link or left-drag a selection box. The box selects shapes whose bounds it touches and links whose paths it crosses or contains. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
 
 ## Inspector and titles
 
 - Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
+- Use Color to change figure fills and link strokes. Choose a preset or click the color circle for a custom color. Use the pipette to preview the color under the pointer and click to apply it. Shift+click the pipette to sample the screen in browsers with a native eyedropper. Escape cancels sampling. Randomize assigns each selected item its own color. Reset restores the original colors.
 - The inspector edits title, font size, position and size. X and Y refer to the upper-left corner of a single shape or the center of the group bounds. X increases to the right and Y increases upward. Editing group width or height scales the group proportionally.
 - Drag a numeric field horizontally to adjust it. At a horizontal screen edge, drag vertically to continue. Each pixel changes the value by 1, or by 0.1 with Shift and 0.01 with Ctrl. Escape cancels the drag.
 - Editing fields capture keystrokes so typing shortcut letters stays local to the field.
 
 ## Links
 
-Select a link and change Type in the inspector to switch between Simple and Curved. The endpoints stay in place. Switching to Curved generates a new bend.
+Edit a link title and font size in the inspector. In Move, drag the title to reposition it. Double-click the line or its title to edit the title. The title keeps its offset from the line midpoint when the link moves or bends.
 
-Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their borders along the line between their centers. Simple stays straight. Curved starts with a random bend. In Move, drag either link to slide both endpoints along their borders. An automatic Curved link randomizes once on its first drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Select the link and drag either white endpoint with a blue border along a border or onto another figure. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. Automatic links follow the direction between figure centers as a figure moves. Dragging a link, endpoint or control point switches the link to manual placement. Both endpoints then stay at their chosen spots on the figures and the bend keeps its relative shape as figures move. Select a link and click the reset arrow for Simple or the die for Curved to restore automatic placement and reconnect the nearest borders. The die also randomizes the bend. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link.
+Use Link type in the inspector to switch selected links between Simple and Curved. Mixed means the selected links have different types. The inspector shows only fields shared by all selected items. X and Y move the whole selection and refer to the center of the bounds for links and mixed selections. The endpoints stay in place. Switching to Curved generates a new bend for each converted link.
+
+Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their borders along the line between their centers. Click empty space to place a free endpoint. Either or both ends can be free. Simple stays straight. Curved starts with a random bend. In Move, drag a link to move its attached figures and free ends together. Shared figures move once when you drag several links. The link keeps its bend and attachment points. Randomized curves meet each figure at an angle of at least 30° to its surface. Drag either white endpoint onto a figure or within 16 screen pixels of its border to snap it to the border. Drag farther away to detach it. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. Automatic links follow the direction between figure centers as a figure moves. Dragging an endpoint or control point switches the link to manual placement. Attached ends stay at their chosen spots on the figures, free ends stay at their board coordinates and the bend keeps its relative shape as figures move. Select a link and click the reset arrow for Simple or the die for Curved to restore automatic placement and reconnect the nearest borders. With one free end, reset moves the attached end to the nearest border point. The die also randomizes the bend. A fully free Simple link has no reset button. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link. Copy a link by itself to paste it with two free ends.
 
 ## View and focus
 
@@ -84,10 +87,10 @@ Z and X fit the rendered bounds of shapes and link paths with a 10% margin on ea
 
 Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove selected items. On macOS, use Command for Ctrl shortcuts. The clipboard lasts until you reload the board. Right-click the board to see available actions. Use the top-left bar for Undo and Redo or press Ctrl+Z and Ctrl+Shift+Z. Reloading clears history.
 
-Select All or Ctrl+A selects every figure and switches to Move. Deselect All or Ctrl+D clears the selection and keeps all items on the board.
+Select All or Ctrl+A selects every figure and link and switches to Move. Deselect All or Ctrl+D clears the selection and keeps all items on the board.
 
 - Right-click a figure and choose Bring to Front (Ctrl+F) or Send to Back (Ctrl+B). The shortcuts also work with the menu closed. Selected figures move together and keep their relative order. Links always appear below every figure.
 - Right-click a selected item to keep the selection, another item to select it alone, or empty space to clear the selection.
-- Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied shape on the right-click point.
+- Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied item on the right-click point.
 - Backspace also deletes the selection. Deleting a figure removes its attached links.
 - Ctrl and Command both work for keyboard shortcuts handled by the editor. Escape closes the menu.

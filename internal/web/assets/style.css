@@ -160,9 +160,22 @@
     stroke-width: 3;
   }
   .connector path { pointer-events: stroke; cursor: move }
-  .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
-  main.linking .shape { cursor: crosshair }
+  .connector.selected { outline: none }
+  .connector .linkOutline { stroke: #3658e4; stroke-width: 7; opacity: .4 }
+  .linkTitle {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #233344;
+    cursor: move;
+    max-width: 300px;
+    overflow-wrap: anywhere;
+  }
+  .linkTitle.selected { outline-offset: 1px }
+  main.linking, main.linking .shape, main.linking .connector path { cursor: crosshair }
   #linkTools {
+    display: none;
     position: absolute;
     transform: translate(-50%, calc(-100% - 12px));
     padding: 3px;
@@ -171,7 +184,7 @@
     border-radius: 10px;
     box-shadow: var(--shadow);
   }
-  #linkTools:not([hidden]) { display: flex }
+  #linkTools:not([hidden]):has(button:not([hidden])) { display: flex }
   #linkTools button { padding: 7px; cursor: pointer }
   .endpoint {
     position: absolute;
@@ -244,6 +257,68 @@
     color: #233344;
     user-select: text;
   }
+  #fillControls:not([hidden]) {
+    display: grid;
+    grid-template-columns: 36px 36px 1fr auto;
+    align-items: end;
+    gap: 8px 5px;
+    margin-top: 10px;
+  }
+  #fillControls label:not([hidden]) { display: contents }
+  #fillControls label span { grid-column: 1 / -1 }
+  #fillControls input {
+    height: 36px;
+    margin: 0;
+    padding: 3px;
+    border-radius: 50%;
+    cursor: pointer;
+    background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+    border: 0;
+  }
+  #fillControls input::-webkit-color-swatch-wrapper { padding: 0 }
+  #fillControls input::-webkit-color-swatch { border-radius: 50%; border: 2px solid white }
+  #fillControls input::-moz-color-swatch { border-radius: 50%; border: 2px solid white }
+  #fillControls button { height: 36px; padding: 0 6px; font-size: 13px }
+  #pickColor svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  #pickColor[aria-pressed="true"] { background: var(--tint); color: var(--accent) }
+  main.sampling, main.sampling * { cursor: crosshair }
+  #samplePreview {
+    position: fixed;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px #19253d80, 0 2px 6px #19253d40;
+    pointer-events: none;
+    z-index: 1;
+  }
+  #colorPresets {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+  }
+  #colorPresets button {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--swatch);
+    border: 1px solid #19253d26;
+  }
+  #colorPresets button:is(:hover, [aria-pressed="true"]) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
   aside input:focus, aside textarea:focus, aside select:focus { outline: 2px solid #3658e4 }
   aside input[type="number"] { cursor: ew-resize; touch-action: none; appearance: textfield }
   aside input[type="number"]::-webkit-inner-spin-button { appearance: none }
@@ -305,6 +380,9 @@
     aside { top: 144px; max-height: calc(100dvh - 224px) }
   }
   @media (max-width: 480px) {
+    #fillControls:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    #fillControls input, #pickColor { width: 36px; justify-self: center }
+    #colorPresets { grid-template-columns: repeat(4, 1fr) }
     nav { gap: 1px; padding: 4px; top: 8px }
     nav > button { padding-inline: clamp(5px, 1.8vw, 9px); column-gap: 3px }
     #historyTools, .navigation { top: 68px }

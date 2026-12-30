@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/assets/style.css">
 <main aria-label="Just Board">
   <div id="scene"></div>
+  <div id="samplePreview" hidden></div>
   <div id="linkTools" hidden>
     <button id="resetCurve" title="Reset link" aria-label="Reset link">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -96,13 +97,14 @@
 </nav>
 <aside aria-label="Inspector" hidden>
   <header><strong id="figureName"></strong></header>
-  <label hidden>Type
+  <label hidden>Link type
     <select id="linkType">
+      <option value="" disabled hidden>Mixed</option>
       <option value="simple">Simple</option>
       <option value="curved">Curved</option>
     </select>
   </label>
-  <div id="properties" hidden>
+  <div id="properties">
     <div class="textFields">
       <label>Title<input name="title" type="text"></label>
       <label>Font size<input name="titleFontSize" aria-label="Title font size" type="number" min="1" step="any"></label>
@@ -110,6 +112,17 @@
     <div class="textFields" hidden>
       <label>Description<textarea name="description" rows="3"></textarea></label>
       <label>Font size<input name="descriptionFontSize" aria-label="Description font size" type="number" min="1" step="any"></label>
+    </div>
+    <div id="fillControls">
+      <label><span>Fill color</span><input type="color" name="color" title="Choose a custom color"></label>
+      <button id="pickColor" type="button" aria-label="Pick color" title="Pick color" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m14 5 5 5m-8-3 6 6M12 8l-9 9v4h4l9-9m-2-7 3-3a3 3 0 0 1 5 4l-3 3"/>
+        </svg>
+      </button>
+      <button id="randomColor" type="button">Randomize</button>
+      <button id="defaultColor" type="button">Reset</button>
+      <div id="colorPresets" role="group" aria-label="Color presets"></div>
     </div>
     <label hidden>Roundness (%)<input name="roundness" type="number" min="0" max="100" step="any"></label>
     <div class="pair">
