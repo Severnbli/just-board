@@ -19,3 +19,63 @@ for (const button of document.querySelectorAll('[data-delete]')) {
   }
 }
 if (confirmDelete) confirmDelete.querySelector('button').onclick = () => confirmDelete.close()
+
+const sharingLinks = document.querySelectorAll('[data-share]')
+if (sharingLinks.length) {
+  const dialog = document.createElement('dialog')
+  dialog.id = 'sharing'
+  dialog.className = 'panel'
+  dialog.setAttribute('aria-label', 'Sharing')
+  dialog.innerHTML = '<button type="button" autofocus>Close</button><p role="status"></p><div></div>'
+  document.body.append(dialog)
+  const status = dialog.querySelector('[role=status]')
+  const content = dialog.querySelector('div')
+  dialog.querySelector('button').onclick = () => dialog.close()
+  let controller
+
+  async function load(url, body) {
+    controller?.abort()
+    controller = new AbortController()
+    const { signal } = controller
+    status.textContent = body ? 'Saving…' : 'Loading…'
+    content.inert = true
+    try {
+      const response = await fetch(url, { method: body ? 'POST' : 'GET', body, signal })
+      if (!response.ok || !response.url.includes('?share=1')) {
+        status.textContent = response.status === 429
+          ? 'Too many requests. Try again later.'
+          : 'Sharing is unavailable. Check your access and try again.'
+        return
+      }
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+      const section = page.querySelector('section')
+      if (!section) throw new Error('Missing sharing controls')
+      content.replaceChildren(...section.childNodes)
+      status.textContent = body ? 'Changes saved.' : ''
+      if (body) dialog.querySelector('button').focus()
+    } catch {
+      if (!signal.aborted) status.textContent = 'Could not load sharing. Try again.'
+    } finally {
+      if (!signal.aborted) content.inert = false
+    }
+  }
+
+  for (const link of sharingLinks) {
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      document.querySelector('#boardMenu')?.hidePopover()
+      content.replaceChildren()
+      dialog.showModal()
+      load(link.href || '?share=1')
+    }
+  }
+  dialog.onsubmit = event => {
+    event.preventDefault()
+    load(event.target.action, new URLSearchParams(new FormData(event.target, event.submitter)))
+  }
+  dialog.onclose = () => controller?.abort()
+  window.addEventListener('keydown', event => {
+    if (dialog.open || event.target.closest('#boardMenu, .brand')) event.stopPropagation()
+  }, true)
+}

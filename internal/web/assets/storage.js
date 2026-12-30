@@ -90,7 +90,7 @@ async function flush() {
     if (reply.status === 409) return pause()
     if (reply.status === 507) {
       if (pending !== snapshot) timer = setTimeout(flush, 350)
-      else status.textContent = 'Owner storage limit reached. Reduce the drawing size to save.'
+      else status.textContent = 'Owner storage limit reached. Reduce the board size to save.'
       return
     }
     if (reply.status === 400) {

@@ -3,7 +3,11 @@ export const key = 'just-board:local'
 export const drawing = { role: 2, snapshot: [] }
 
 const status = document.querySelector('output')
-document.querySelector('.navigation').remove()
+document.querySelector('#boardMenu').remove()
+const brand = document.querySelector('.brand')
+brand.disabled = true
+brand.removeAttribute('popovertarget')
+brand.removeAttribute('aria-label')
 status.textContent = 'Local board'
 
 let readable = false
