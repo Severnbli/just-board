@@ -225,6 +225,9 @@ function closeVariants() {
 
 for (const button of [squareButton, linkButton]) {
   const options = document.querySelector('#' + button.id + 'Variants')
+  button.onkeydown = event => {
+    if (event.key === 'ArrowDown') button.oncontextmenu(event)
+  }
   button.oncontextmenu = event => {
     event.preventDefault()
     closeVariants()
@@ -233,9 +236,11 @@ for (const button of [squareButton, linkButton]) {
     button.ariaExpanded = 'true'
     const rect = button.getBoundingClientRect()
     position(options, Math.min(rect.left, innerWidth - options.offsetWidth), rect.bottom)
+    if (event.type === 'keydown') options.querySelector('[aria-pressed="true"]').focus()
   }
   for (const option of options.querySelectorAll('button')) {
     option.onclick = () => {
+      button.focus()
       setVariant(button, option)
       button.click()
     }
@@ -1088,6 +1093,7 @@ document.onkeydown = event => {
   }
   else if (key === 'Escape') {
     if ([...variantMenus].some(options => !options.hidden)) {
+      document.querySelector('nav [aria-expanded="true"]').focus()
       closeVariants()
       return
     }

@@ -274,7 +274,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/login":
 			render(w, "login", a.siteKey)
 			return
-		case "/assets/login.js", "/assets/pages.css":
+		case "/assets/login.js", "/assets/pages.css", "/assets/ui.css":
 			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 			return
 		}
