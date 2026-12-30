@@ -2,11 +2,23 @@
 
 Just Board is a self-hosted web app for simple drawings. Keep drawings in browser storage and use the server to serve the app.
 
+# Deployment privacy
+
+Keep private deployment details out of tracked files, Git history, PRs, issues and other remote content. Never publish SSH targets, hostnames, usernames, IP addresses, server paths or credentials. Use generic placeholders in shared instructions and keep actual values in private local notes.
+
+# Environment files
+
+Use [.env.example](.env.example) as the layout for local `.env` files. Group related settings in the order used by the template and separate groups with one blank line. Write one `UPPER_SNAKE_CASE=value` assignment per line with no spaces around `=`. Use lowercase `true` and `false` for switches.
+
+Place short `# ` comments above the settings they describe. Explain what each setting controls, when it is required, and how to choose a value. Include safe defaults, units, dependencies and relevant official documentation links. Keep existing reference links when editing comments.
+
+Leave deployment-specific values blank in the template. When refreshing a private `.env`, back it up first and preserve existing assignments exactly. Check the result with `docker compose config -q` to avoid printing secrets.
+
 # Branches and releases
 
-Work on `dev` and commit changes there. When the user requests a release, push `dev` and open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
+Create a feature branch from `dev` for each change. Commit on the feature branch, push it and open a pull request targeting `dev`. Never commit directly to `dev` or `main`. When the user requests a release, open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
 
-Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against `main`. Remove the prompts before submitting.
+Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against the target branch. Remove the prompts before submitting.
 
 # Verification
 
@@ -18,7 +30,7 @@ Add read-only information to the inspector only when the user explicitly request
 
 # Editor controls
 
-Use this reference when changing input handling or testing the editor. The toolbar and menu labels live in [index.html](index.html). The event handlers, including `toolShortcuts` and `document.onkeydown`, live in [app.js](assets/app.js).
+Use this reference when changing input handling or testing the editor. The toolbar and menu labels live in [index.html](internal/web/index.html). The event handlers, including `toolShortcuts` and `document.onkeydown`, live in [app.js](internal/web/assets/app.js).
 
 ## Tools
 

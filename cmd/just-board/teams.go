@@ -154,7 +154,16 @@ func (a *app) invite(w http.ResponseWriter, tx *sql.Tx, u user, email string, te
 		return
 	}
 	if count, _ := result.RowsAffected(); count == 1 {
-		if a.send(email, "Your Just Board invitation", "Open your invitation within seven days.\r\n\r\n"+a.origin+"/invitations/"+id) != nil {
+		message := emailMessage{Invitation: a.origin + "/invitations/" + id}
+		switch {
+		case team != 0:
+			message.InvitationText = "You’re invited to join a team on Just Board."
+		case role == 2:
+			message.InvitationText = "You’re invited to edit a drawing on Just Board."
+		default:
+			message.InvitationText = "You’re invited to view a drawing on Just Board."
+		}
+		if a.send(email, message) != nil {
 			a.db.Exec("DELETE FROM invitations WHERE id=?", id)
 		}
 	}

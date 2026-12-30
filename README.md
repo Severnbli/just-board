@@ -2,33 +2,41 @@
 
 Draw shapes and connect them with lines.
 
-## Deployment
+## Local editor
 
-Copy `.env.example` to `.env` and fill every setting. Keep this file private. Use a persistent random secret for `CODE_DIGEST_KEY`, the HTTPS origin without a trailing slash. Configure SMTP with authenticated STARTTLS or implicit TLS and a verified sender. Set up SPF, DKIM and DMARC and disable tracking.
+With Go 1.24 or newer and Make installed, run `make local` and open [the local editor](http://127.0.0.1:8766/). It rebuilds the editor and serves it on loopback without an account, database or environment settings. Stop it with Ctrl+C.
 
-Run `docker compose up -d` with the supplied Compose file and matching image. The service listens on loopback port 8765 by default. Terminate HTTPS at the reverse proxy.
+The editor saves one board in this browser profile at this exact origin. Reloading or restarting the server restores the drawing. Clearing site data removes it. Use one tab at a time because the last edit wins across tabs.
 
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:8765;
-    proxy_set_header Host $host;
-}
-```
+## Self-hosting
 
-## Backup and restore
+The shared editor stores drawings in SQLite and sends sign-in codes by email. You’ll need Docker Compose, a domain pointing to your server, an HTTPS reverse proxy, an SMTP account and, by default, a Cloudflare Turnstile widget.
 
-The named volume holds `/data/board.db`. For a bind mount, give UID and GID 65532 write access to the directory. Stop the service with `docker compose stop` before copying the database. Keep backups private.
+1. Put [compose.yaml](compose.yaml) and [.env.example](.env.example) in the same directory on your server. From that directory, create a private configuration file and generate a random key.
 
-```sh
-docker compose cp just-board:/data/board.db ./backup.db
-docker compose start
-```
+   ```sh
+   cp -i .env.example .env
+   chmod 600 .env
+   openssl rand -hex 32
+   ```
 
-To restore, stop the service and save a separate copy of the current database. Replace the database in the volume with the backup and ensure ownership is 65532:65532 before starting. Substitute the actual volume name from `docker volume ls`.
+2. Fill in `.env` with these settings.
 
-```sh
-docker run --rm -v just-board_board-data:/data -v "$PWD/backup.db:/backup:ro" alpine sh -ec 'cp /backup /data/restore.db && chown 65532:65532 /data/restore.db && mv /data/restore.db /data/board.db'
-docker compose start
-```
+   - Set `PUBLIC_ORIGIN` to your public HTTPS address, such as `https://board.example.org`, without a trailing slash.
+   - Set `REGISTRATION_ENABLED=false` to allow only existing accounts to sign in. The default is `true`. On a fresh instance, register your first account before disabling registration. Apply changes with `docker compose up -d --force-recreate just-board`.
+   - With `TURNSTILE_ENABLED=true` (the default), configure Turnstile for that hostname and copy the widget’s site key and secret into `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. Set `TURNSTILE_ENABLED=false` to skip the widget and ignore both keys. Email verification and rate limits stay active.
+   - Set `CODE_DIGEST_KEY` to the generated key and keep it across restarts.
+   - Enter your provider’s `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD`. Set `SMTP_TLS_MODE` to `starttls` or `implicit` as required by your provider. Use an authorized sender address for `SMTP_FROM`.
 
-Open the configured HTTPS origin, sign in with an email code and create a drawing. Use Account to manage teams and Sharing to grant drawing access.
+3. Start the server using the published image.
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   docker compose ps
+   ```
+
+4. Configure your HTTPS proxy to forward requests to `http://127.0.0.1:8765` and preserve the original `Host` header. If you set `JUST_BOARD_PORT` in `.env`, use that port instead.
+5. Open `/login` on your domain, request an email code and sign in. Choose a nickname and create a drawing. Reload the page to verify that the drawing was saved.
+
+Compose stores the database in the `board-data` volume. See [backup and restore](docs/deployment.md#backup-and-restore) for instructions.

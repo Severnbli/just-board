@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"just-board/internal/web"
 )
 
 const accessQuery = `SELECT d.id,d.name,CASE WHEN d.owner=? THEN 3 ELSE coalesce(max(g.role),0) END AS effective
@@ -82,7 +84,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	if r.URL.Query().Get("share") != "1" {
 		r.URL.Path = "/"
-		http.FileServer(http.FS(site)).ServeHTTP(w, r)
+		http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 		return
 	}
 	rows, err := tx.Query(`SELECT coalesce(g.team,g.account),g.role,CASE WHEN g.team IS NULL THEN 'account' ELSE 'team' END,coalesce(t.name,a.email)

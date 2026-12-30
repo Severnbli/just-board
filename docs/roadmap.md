@@ -2,11 +2,18 @@
 
 The shared drawings release supports verified email accounts, teams and drawings across devices. The milestones below describe the implementation and release checks.
 
-## Preview setup
+## Production and local testing
+
+1. [PR #5](https://github.com/Severnbli/just-board/pull/5) – Document production on the VPS and verify the image published from `main`.
+2. [PR #6](https://github.com/Severnbli/just-board/pull/6) – Add a local editor with browser storage for testing drawing tools without an account.
+
+Both PRs target `dev`. See the [deployment guide](deployment.md) for release and verification steps.
+
+## Production setup
 
 - [x] Configure the VPS environment for the existing Turnstile widget, SMTP and HTTPS origin.
 - [x] Enable the Nginx site and proxy HTTPS to the Compose service on `127.0.0.1:8765`.
-- [x] Start the preview and verify that [Just Board](https://just-board.severnbli.dev/) serves the editor and WebAssembly over HTTPS.
+- [x] Start production and verify that [Just Board](https://just-board.severnbli.dev/) serves the editor and WebAssembly over HTTPS.
 
 Live email delivery and Turnstile verification require the HTTPS deployment.
 
@@ -18,8 +25,9 @@ Live email delivery and Turnstile verification require the HTTPS deployment.
 
 ## 2. Email codes and persistent sessions
 
-- Serve `/login` with the existing Turnstile widget. Load the site key from local configuration and provide it only to the login page at runtime. Keep the widget secret on the server. The browser needs the public site key to render the challenge.
-- On `POST /auth/code`, verify a fresh token with [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/). Require success, action `auth_code` and the hostname from `PUBLIC_ORIGIN`. Reject timeouts and failures. Reset the widget for retries and resends.
+- [x] Make Turnstile optional for self-hosted instances. Set `TURNSTILE_ENABLED=false` in `.env` to disable it. The default requires both keys at startup.
+- With Turnstile disabled, omit the widget and Cloudflare scripts from `/login` and accept email code requests without a CAPTCHA token. Keep email verification and rate limits active.
+- With Turnstile enabled, provide the public site key only to `/login` and keep the secret on the server. On `POST /auth/code`, verify a fresh token with [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/). Require success, action `auth_code` and the hostname from `PUBLIC_ORIGIN`. Reject timeouts and failures. Reset the widget for retries and resends.
 - Generate a random six-digit code with leading zeroes allowed. Store a keyed digest bound to the email and challenge ID. Bind the challenge to the requesting browser with a short-lived HttpOnly cookie. Expire codes after 10 minutes or five failed attempts. Invalidate the previous code on resend.
 - Limit requests to three per email and ten per IP per 15 minutes with a 60-second resend delay. Limit verification to 30 attempts per IP per 15 minutes. Give new and returning users the same request response.
 - Send through authenticated SMTP with verified TLS, bounded concurrency and timeouts. Use a consistent sender and a subject such as “Your Just Board sign-in code is 123456”. Place the code on its own line near the start of both plain-text and HTML parts. Include expiry and instructions for unsolicited messages. Configure SPF, DKIM and DMARC and disable tracking.
@@ -50,7 +58,8 @@ Live email delivery and Turnstile verification require the HTTPS deployment.
 
 - Gate private routes and editor assets by session. Use parameterized SQL, bounded request bodies, strict decoding, escaped templates and DOM text APIs. Reject email control characters and use fixed mail headers and the configured origin for links.
 - Require same-origin mutations and session-bound CSRF tokens for authenticated writes. Use the connection peer for IP limits and ignore forwarded headers. Behind Nginx, clients share the proxy limit. Rate-limit invitations by sender and recipient. Keep credentials, tokens and email addresses out of logs.
-- Apply private response cache restrictions with `no-store`, a restrictive content security policy and `same-origin` referrer policy. Allow Cloudflare scripts and frames only on login.
+- Apply private response cache restrictions with `no-store`, a restrictive content security policy and `same-origin` referrer policy. Allow Cloudflare scripts and frames only on login when Turnstile is enabled.
+- Test sign-in with Turnstile explicitly disabled. Verify that either missing key prevents startup when enabled. Update the environment template and self-hosting guide to describe both modes.
 - Test code expiry, resend, concurrent redemption, guess limits, delivery failures and session persistence. Test wrong recipients, revoked invitations, overlapping grants, viewer writes, direct ID access, injection, CSRF and spoofed proxy headers.
 - Exercise two browsers editing one drawing, including notes, curved links, offline recovery, conflicts, logout and revocation. Verify the configured HTTPS deployment accepts a fresh real Turnstile token and rejects replay. Live verification requires the widget secret and public hostname.
 - Run `go test -race ./...`, `go vet ./...` and `make build`. Restart the service and verify changed behavior in a browser. Commit each verified step separately on `dev`.

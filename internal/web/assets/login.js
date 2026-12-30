@@ -36,14 +36,19 @@ request.onsubmit = async event => {
   event.preventDefault()
   send.disabled = true
   const data = new URLSearchParams(new FormData(request))
-  data.set('token', token)
+  if (challenge) data.set('token', token)
   if (await submit('code', data)) {
     message.textContent = 'Check your email for a six-digit code.'
     verify.hidden = false
     verify.elements.code.focus()
     send.textContent = 'Resend code'
   }
-  turnstile.reset(widget)
+  if (challenge) {
+    token = ''
+    turnstile.reset(widget)
+  } else {
+    send.disabled = false
+  }
 }
 
 verify.onsubmit = async event => {
