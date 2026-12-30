@@ -13,8 +13,9 @@ import (
 var deliveries = make(chan struct{}, 4)
 
 type emailMessage struct {
-	Code       string
-	Invitation string
+	Code           string
+	Invitation     string
+	InvitationText string
 }
 
 var emailHTML = template.Must(template.New("email").Parse(`<!doctype html>
@@ -33,8 +34,9 @@ var emailHTML = template.Must(template.New("email").Parse(`<!doctype html>
 <p style="margin:20px 0 0;color:#526078;font-size:14px">If you didn’t request this code, you can ignore this email.</p>
 {{else}}
 <h1 style="font-size:24px;line-height:1.3;margin:24px 0 12px">You’re invited</h1>
-<p style="margin:0 0 24px">Open your Just Board invitation within seven days.</p>
+<p style="margin:0 0 24px">{{.InvitationText}}</p>
 <a href="{{.Invitation}}" style="display:inline-block;background:#2459ba;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Open invitation</a>
+<p style="margin:20px 0 0;color:#526078;font-size:14px">Sign in with the email address that received this invitation. The link expires in seven days.</p>
 {{end}}
 </td></tr></table>
 </td></tr></table>
@@ -42,7 +44,8 @@ var emailHTML = template.Must(template.New("email").Parse(`<!doctype html>
 
 func (message emailMessage) write(w io.Writer, from, to string) error {
 	subject := "Your Just Board invitation"
-	body := "Open your Just Board invitation within seven days.\r\n\r\n" + message.Invitation
+	body := message.InvitationText + "\r\n\r\nOpen invitation: " + message.Invitation + "\r\n\r\n" +
+		"Sign in with the email address that received this invitation. The link expires in seven days."
 	if message.Code != "" {
 		subject = "Your Just Board sign-in code"
 		body = "Your one-time verification code for Just Board is " + message.Code + ".\r\n\r\n" +

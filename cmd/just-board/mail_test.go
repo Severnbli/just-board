@@ -11,7 +11,7 @@ import (
 func TestEmailMessages(t *testing.T) {
 	for _, message := range []emailMessage{
 		{Code: "012345"},
-		{Invitation: "https://example.org/invitations/abc"},
+		{Invitation: "https://example.org/invitations/abc", InvitationText: "Join a team"},
 	} {
 		var raw strings.Builder
 		if err := message.write(&raw, "sender@example.org", "recipient@example.org"); err != nil {
@@ -40,6 +40,9 @@ func TestEmailMessages(t *testing.T) {
 			}
 			if message.Code != "" && !strings.Contains(body, "10 minutes") {
 				t.Fatal("missing expiration")
+			}
+			if message.Invitation != "" && (!strings.Contains(body, message.InvitationText) || !strings.Contains(body, "seven days")) {
+				t.Fatal("missing invitation details")
 			}
 			if message.Invitation != "" && format == "text/html" && !strings.Contains(body, `href="`+message.Invitation+`"`) {
 				t.Fatal("missing invitation link")
