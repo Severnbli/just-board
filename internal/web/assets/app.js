@@ -365,7 +365,7 @@ function positionLinkTools() {
 
 function movedLinks() {
   const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
-  return shapes.filter(link => link.type === 'link' && (ids.has(link.from.id) || ids.has(link.to.id)))
+  return shapes.filter(link => link.type === 'link' && !link.manual && (ids.has(link.from.id) || ids.has(link.to.id)))
 }
 
 function updateMovedLinks() {
@@ -376,6 +376,7 @@ linkTools.onpointerdown = event => event.stopPropagation()
 linkTools.onclick = () => {
   if (drag || preview || linkTools.hidden) return
   const [link] = selected
+  delete link.manual
   nearestBorders(shapes, link.from, link.to)
   randomizeLink(shapes, link)
   render()
@@ -940,6 +941,7 @@ board.onpointermove = event => {
           x: (event.clientX - view.x) / view.scale,
           y: (event.clientY - view.y) / view.scale
         })
+        drag.link.manual = true
         render()
         return
       }
@@ -954,6 +956,7 @@ board.onpointermove = event => {
       } else {
         drag.link[drag.key] = point
       }
+      drag.link.manual = true
       render()
     }
     return
@@ -1007,13 +1010,13 @@ board.onpointermove = event => {
         const b = resolvePoint(shapes, to)
         if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
         if (!drag.bend && Math.hypot(dx, dy) <= 4) return
-        if (shape.variant === 'simple') {
-          Object.assign(shape, { from, to })
+        if (shape.variant === 'simple' || initial.manual) {
+          Object.assign(shape, { from, to, manual: true })
           return
         }
         // Keep one random sample throughout the drag, including pointer release.
         drag.bend ||= randomBend()
-        const moved = { from, to }
+        const moved = { from, to, manual: true }
         if (applyBend(shapes, moved, drag.bend)) Object.assign(shape, moved)
         return
       }
