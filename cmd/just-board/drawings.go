@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,17 +10,59 @@ import (
 	"just-board/internal/web"
 )
 
-const accessQuery = `SELECT d.id,d.name,CASE WHEN d.owner=? THEN 3 ELSE coalesce(max(g.role),0) END AS effective
+const accessQuery = `SELECT d.id,d.public_id,d.name,CASE WHEN d.owner=? THEN 3 ELSE coalesce(max(g.role),0) END AS effective
  FROM drawings d LEFT JOIN grants g ON g.drawing=d.id AND (g.account=? OR g.team IN (SELECT team FROM memberships WHERE account=?))`
 
+func newDrawingID() string {
+	return fmt.Sprintf("%x", hash(token()))
+}
+
 type drawing struct {
-	ID   int
-	Name string
-	Role int
+	PublicID string
+	ID       int
+	Name     string
+	Role     int
 }
 type grant struct {
 	ID, Role     int
 	Source, Name string
+}
+
+func storageMB(bytes int64) string {
+	return strconv.FormatFloat(float64(bytes)/1e6, 'f', -1, 64)
+}
+
+func storageUsed(db interface{ QueryRow(string, ...any) *sql.Row }, owner int) (int64, error) {
+	var used int64
+	err := db.QueryRow("SELECT coalesce(sum(length(CAST(snapshot AS BLOB))),0) FROM drawings WHERE owner=?", owner).Scan(&used)
+	return used, err
+}
+
+func (a *app) allowGrowth(w http.ResponseWriter, tx *sql.Tx, owner, growth int) bool {
+	if growth <= 0 {
+		return true
+	}
+	used, err := storageUsed(tx, owner)
+	if err != nil {
+		w.WriteHeader(500)
+		return false
+	}
+	if used > a.storageLimit-int64(growth) {
+		http.Error(w, "Account storage limit reached.", http.StatusInsufficientStorage)
+		return false
+	}
+	if a.maxStorage > 0 {
+		err := tx.QueryRow("SELECT coalesce(sum(length(CAST(snapshot AS BLOB))),0) FROM drawings").Scan(&used)
+		if err != nil {
+			w.WriteHeader(500)
+			return false
+		}
+		if used > a.maxStorage-int64(growth) {
+			http.Error(w, "Server storage limit reached.", http.StatusInsufficientStorage)
+			return false
+		}
+	}
+	return true
 }
 
 func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
@@ -31,13 +74,27 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 				w.WriteHeader(400)
 				return
 			}
-			result, err := a.db.Exec("INSERT INTO drawings(owner,name) VALUES(?,?)", u.id, name)
+			tx, err := a.db.Begin()
 			if err != nil {
 				w.WriteHeader(500)
 				return
 			}
-			id, _ := result.LastInsertId()
-			http.Redirect(w, r, "/drawings/"+strconv.FormatInt(id, 10), 303)
+			defer tx.Rollback()
+			if !a.allowGrowth(w, tx, u.id, len("[]")) {
+				return
+			}
+			publicID := newDrawingID()
+			_, err = tx.Exec("INSERT INTO drawings(owner,name,public_id) VALUES(?,?,?)", u.id, name, publicID)
+			if err != nil || tx.Commit() != nil {
+				w.WriteHeader(500)
+				return
+			}
+			http.Redirect(w, r, "/drawings/"+publicID, 303)
+			return
+		}
+		used, err := storageUsed(a.db, u.id)
+		if err != nil {
+			w.WriteHeader(500)
 			return
 		}
 		rows, err := a.db.Query(accessQuery+" GROUP BY d.id HAVING effective>0 ORDER BY d.name", u.id, u.id, u.id)
@@ -49,19 +106,20 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		var list []drawing
 		for rows.Next() {
 			var item drawing
-			if rows.Scan(&item.ID, &item.Name, &item.Role) != nil {
+			if rows.Scan(&item.ID, &item.PublicID, &item.Name, &item.Role) != nil {
 				w.WriteHeader(500)
 				return
 			}
 			list = append(list, item)
 		}
-		render(w, "drawings", map[string]any{"CSRF": u.csrf, "List": list})
+		render(w, "drawings", map[string]any{"Notice": notices[r.URL.Query().Get("notice")], "CSRF": u.csrf, "List": list, "Used": storageMB(used), "Limit": storageMB(a.storageLimit)})
 		return
 	}
-	id, err := strconv.Atoi(strings.TrimPrefix(path, "/"))
-	if err != nil || id < 1 {
-		w.WriteHeader(404)
-		return
+	publicID := strings.TrimPrefix(path, "/")
+	lookup := " WHERE d.public_id=? GROUP BY d.id"
+	legacy, err := strconv.Atoi(publicID)
+	if err == nil && legacy > 0 && r.Method == "GET" {
+		lookup = " WHERE d.id=? GROUP BY d.id"
 	}
 	tx, err := a.db.Begin()
 	if err != nil {
@@ -70,10 +128,19 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	defer tx.Rollback()
 	var d drawing
-	if tx.QueryRow(accessQuery+" WHERE d.id=? GROUP BY d.id", u.id, u.id, u.id, id).Scan(&d.ID, &d.Name, &d.Role) != nil || d.Role == 0 {
+	if tx.QueryRow(accessQuery+lookup, u.id, u.id, u.id, publicID).Scan(&d.ID, &d.PublicID, &d.Name, &d.Role) != nil || d.Role == 0 {
 		w.WriteHeader(404)
 		return
 	}
+	if d.PublicID != publicID {
+		target := "/drawings/" + d.PublicID
+		if r.URL.Query().Get("share") == "1" {
+			target += "?share=1"
+		}
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
+	id := d.ID
 	if r.Method == "POST" {
 		if d.Role != 3 {
 			w.WriteHeader(403)
@@ -83,6 +150,10 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if r.URL.Query().Get("share") != "1" {
+		if a.embedOrigin != "" {
+			policy := w.Header().Get("Content-Security-Policy")
+			w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
+		}
 		r.URL.Path = "/"
 		http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 		return
@@ -101,7 +172,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		}
 	}
 	rows.Close()
-	data := map[string]any{"CSRF": u.csrf, "Drawing": d, "Grants": grants}
+	data := map[string]any{"Notice": notices[r.URL.Query().Get("notice")], "CSRF": u.csrf, "Drawing": d, "Grants": grants}
 	if d.Role == 3 {
 		rows, err = tx.Query("SELECT id,name FROM teams JOIN memberships ON team=id WHERE account=?", u.id)
 		if err != nil {
@@ -145,8 +216,10 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 			return
 		}
 		_, err = tx.Exec("UPDATE drawings SET name=? WHERE id=?", name, id)
-	case "invite":
-		a.invite(w, tx, u, emailAddress(form.Get("email")), 0, id, role)
+	case "delete":
+		_, err = tx.Exec("DELETE FROM drawings WHERE id=?", id)
+	case "invite", "resend":
+		a.invite(w, r, tx, u, 0, id, role)
 		return
 	case "cancel":
 		_, err = tx.Exec("DELETE FROM invitations WHERE drawing=? AND id=?", id, form.Get("invite"))
@@ -177,5 +250,13 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 		w.WriteHeader(500)
 		return
 	}
-	http.Redirect(w, r, r.URL.Path+"?share=1", 303)
+	if action == "delete" || action == "rename" && r.URL.Query().Get("share") != "1" {
+		notice := "saved"
+		if action == "delete" {
+			notice = "deleted"
+		}
+		http.Redirect(w, r, "/drawings?notice="+notice, 303)
+		return
+	}
+	http.Redirect(w, r, r.URL.Path+"?share=1&notice=saved", 303)
 }

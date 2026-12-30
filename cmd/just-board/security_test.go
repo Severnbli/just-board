@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func TestTurnstileSettings(t *testing.T) {
+func setTestSettings(t *testing.T) {
 	for name, value := range map[string]string{
 		"PUBLIC_ORIGIN": "https://example.org", "CODE_DIGEST_KEY": "test",
 		"SMTP_HOST": "smtp.example.org", "SMTP_PORT": "465", "SMTP_TLS_MODE": "implicit",
@@ -20,6 +20,10 @@ func TestTurnstileSettings(t *testing.T) {
 	} {
 		t.Setenv(name, value)
 	}
+}
+
+func TestTurnstileSettings(t *testing.T) {
+	setTestSettings(t)
 	for _, missing := range []string{"TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"} {
 		t.Run(missing, func(t *testing.T) {
 			t.Setenv(missing, "")
@@ -33,6 +37,21 @@ func TestTurnstileSettings(t *testing.T) {
 	t.Setenv("TURNSTILE_SECRET", "")
 	if _, err := loadSettings(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestEmbedOrigin(t *testing.T) {
+	setTestSettings(t)
+	for _, origin := range []string{"http://wiki.example.org", "https://wiki.example.org/", "https://*.example.org", "https://wiki.example.org;"} {
+		t.Setenv("EMBED_ORIGIN", origin)
+		if _, err := loadSettings(); err == nil {
+			t.Fatalf("accepted %q", origin)
+		}
+	}
+	t.Setenv("EMBED_ORIGIN", "https://wiki.example.org:8443")
+	c, err := loadSettings()
+	if err != nil || c.embedOrigin != "https://wiki.example.org:8443" {
+		t.Fatal("expected a valid embed origin")
 	}
 }
 
@@ -109,5 +128,58 @@ func TestInvitationAcceptance(t *testing.T) {
 	var count int
 	if err := a.db.QueryRow("SELECT count(*) FROM memberships WHERE account=2 AND team=1").Scan(&count); err != nil || count != 1 {
 		t.Fatal("missing membership", err)
+	}
+}
+
+func TestInvitationResend(t *testing.T) {
+	a := testApp(t)
+	a.total = 2
+	now := time.Now().Unix()
+	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner'),('guest@example.org','Guest');
+		INSERT INTO teams(name,creator) VALUES('Team',1),('Other',1);
+		INSERT INTO memberships VALUES(1,1),(2,1);
+		INSERT INTO sessions VALUES(?,1,?)`, hash("owner"), now+600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []emailMessage
+	a.send = func(to string, msg emailMessage) error {
+		if to != "guest@example.org" {
+			t.Fatal("wrong recipient")
+		}
+		sent = append(sent, msg)
+		return nil
+	}
+	cookie := &http.Cookie{Name: "__Host-session", Value: "owner"}
+	form := url.Values{"csrf": {fmt.Sprintf("%x", hash("csrf:owner"))}, "team": {"1"}, "action": {"invite"}, "email": {"guest@example.org"}}
+	check := func(notice string) {
+		t.Helper()
+		w := post(a, "/teams", form, cookie)
+		if w.Code != 303 || w.Header().Get("Location") != "/account?notice="+notice {
+			t.Fatal(w.Code, w.Header().Get("Location"))
+		}
+	}
+	check("invited")
+	check("pending")
+	pending := a.pending("team=?", 1)
+	if len(pending) != 1 || pending[0].Wait <= 0 {
+		t.Fatal("missing invitation or cooldown")
+	}
+	form.Set("action", "resend")
+	form.Set("invite", pending[0].ID)
+	form.Set("email", "other@example.org")
+	check("wait")
+	form.Set("team", "2")
+	check("unavailable")
+	form.Set("team", "1")
+	if _, err := a.db.Exec("UPDATE invitations SET expires=expires-60; UPDATE attempts SET created=created-60"); err != nil {
+		t.Fatal(err)
+	}
+	check("invited")
+	if len(sent) != 2 || sent[0].Invitation != sent[1].Invitation {
+		t.Fatal("unexpected invitation delivery")
+	}
+	if post(a, "/auth/code", url.Values{"email": {"guest@example.org"}, "token": {"valid"}}, nil).Code != 429 {
+		t.Fatal("shared mail quota was bypassed")
 	}
 }

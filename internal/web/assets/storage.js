@@ -8,8 +8,37 @@ if (!response.ok) {
 }
 
 export const drawing = await response.json()
+document.title = 'Just Board | ' + drawing.name
 export const key = 'just-board:' + drawing.account + ':' + location.pathname
 const draftKey = 'draft:' + key
+
+// Resolve old storage keys through the authenticated redirect before moving a draft.
+async function migrateLegacyStorage() {
+  const prefix = 'just-board:' + drawing.account + ':/drawings/'
+  const entries = [['draft:', localStorage], ['view:', sessionStorage], ['tool:', sessionStorage]]
+  const paths = new Set()
+  for (const [type, storage] of entries) {
+    for (const item of Object.keys(storage)) {
+      if (!item.startsWith(type + prefix)) continue
+      const id = item.slice((type + prefix).length)
+      if (/^[0-9]+$/.test(id)) paths.add(id)
+    }
+  }
+  for (const id of paths) {
+    const redirect = await fetch('/drawings/' + id)
+    if (!redirect.redirected || redirect.url !== location.href.split('#')[0]) continue
+    for (const [type, storage] of entries) {
+      const oldKey = type + prefix + id
+      const value = storage.getItem(oldKey)
+      if (value !== null && storage.getItem(type + key) === null) {
+        storage.setItem(type + key, value)
+        storage.removeItem(oldKey)
+      }
+    }
+    break
+  }
+}
+
 let revision = drawing.revision
 let pending
 let timer
@@ -59,8 +88,13 @@ async function flush() {
     if (stopped) return
     if ([401, 403, 404].includes(reply.status)) return closeDrawing()
     if (reply.status === 409) return pause()
+    if (reply.status === 507) {
+      if (pending !== snapshot) timer = setTimeout(flush, 350)
+      else status.textContent = (await reply.text()).trim() + ' Reduce the board size to save.'
+      return
+    }
     if (reply.status === 400) {
-      status.textContent = 'Drawing exceeds limits or contains invalid data'
+      status.textContent = 'Board exceeds limits or contains invalid data'
       return
     }
     if (!reply.ok) throw new Error('Save failed')
@@ -100,6 +134,7 @@ export function saveSnapshot(snapshot) {
 }
 
 try {
+  await migrateLegacyStorage()
   const draft = JSON.parse(localStorage.getItem(draftKey))
   if (drawing.role < 2) {
     store()
@@ -131,6 +166,10 @@ copy.onclick = async () => {
     const snapshot = pending
     const reply = await write('POST', snapshot)
     if ([401, 403, 404].includes(reply.status)) return closeDrawing()
+    if (reply.status === 507) {
+      status.textContent = (await reply.text()).trim() + ' Copy could not be saved.'
+      return
+    }
     if (!reply.ok) throw new Error('Copy failed')
     const { id } = await reply.json()
     if (pending !== snapshot) return
