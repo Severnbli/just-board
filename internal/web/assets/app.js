@@ -488,6 +488,8 @@ const inputs = Object.fromEntries([...properties.querySelectorAll('input, textar
 const fillControls = document.querySelector('#fillControls')
 const defaultColor = document.querySelector('#defaultColor')
 const pickColor = document.querySelector('#pickColor')
+const samplePreview = document.querySelector('#samplePreview')
+if (window.EyeDropper) pickColor.title = 'Pick color (Shift+click to sample the screen)'
 const presets = document.querySelector('#colorPresets')
 for (const color of ['#ffffff', '#c9e6ff', '#b9ebd0', '#ffe2ac', '#ffb9b9', '#d4c2ff', '#51667f', '#19253d']) {
   const button = document.createElement('button')
@@ -499,17 +501,22 @@ for (const color of ['#ffffff', '#c9e6ff', '#b9ebd0', '#ffe2ac', '#ffb9b9', '#d4
   presets.append(button)
 }
 
+function sampleColor(target) {
+  return target.closest('[data-color]')?.dataset.color || '#f9fafc'
+}
+
 function sampling(active) {
+  samplePreview.hidden = true
   board.classList.toggle('sampling', active)
   pickColor.ariaPressed = String(active)
 }
 
-pickColor.onclick = async () => {
+pickColor.onclick = async event => {
   if (board.classList.contains('sampling')) {
     sampling(false)
     return
   }
-  if (window.EyeDropper) {
+  if (event.shiftKey && window.EyeDropper) {
     try {
       const { sRGBHex } = await new EyeDropper().open()
       setColors(() => sRGBHex)
@@ -527,8 +534,7 @@ document.addEventListener('pointerdown', event => {
   if (!board.contains(event.target)) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  const color = event.target.closest('[data-color]')?.dataset.color
-  if (color) setColors(() => color)
+  setColors(() => sampleColor(event.target))
 }, true)
 
 function itemColor(shape) {
@@ -906,9 +912,19 @@ function movePreview(event) {
   cursor = { x: event.clientX, y: event.clientY }
   updateCoordinates()
   if (preview) position(preview, cursor.x, cursor.y)
+  if (board.classList.contains('sampling')) {
+    samplePreview.hidden = !board.contains(event.target)
+    if (!samplePreview.hidden) {
+      samplePreview.style.backgroundColor = sampleColor(event.target)
+      const x = cursor.x + 50 <= innerWidth ? cursor.x + 16 : cursor.x - 50
+      const y = cursor.y + 50 <= innerHeight ? cursor.y + 16 : cursor.y - 50
+      position(samplePreview, x, y)
+    }
+  }
 }
 
 document.addEventListener('pointermove', movePreview)
+board.onpointerleave = () => { samplePreview.hidden = true }
 document.addEventListener('pointerdown', event => {
   movePreview(event)
   placingWithRightButton = false

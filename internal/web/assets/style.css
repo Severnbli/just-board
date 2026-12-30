@@ -290,6 +290,16 @@
   }
   #pickColor[aria-pressed="true"] { background: var(--tint); color: var(--accent) }
   main.sampling, main.sampling * { cursor: crosshair }
+  #samplePreview {
+    position: fixed;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px #19253d80, 0 2px 6px #19253d40;
+    pointer-events: none;
+    z-index: 1;
+  }
   #colorPresets {
     grid-column: 1 / -1;
     display: grid;
