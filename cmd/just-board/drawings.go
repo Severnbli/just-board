@@ -150,6 +150,10 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if r.URL.Query().Get("share") != "1" {
+		if a.embedOrigin != "" {
+			policy := w.Header().Get("Content-Security-Policy")
+			w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
+		}
 		r.URL.Path = "/"
 		http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 		return

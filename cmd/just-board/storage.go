@@ -16,6 +16,7 @@ import (
 
 const defaultStorageLimit = 10_000_000
 
+var embedHost = regexp.MustCompile(`^[a-zA-Z0-9.-]+$`)
 var storageSize = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)$`)
 
 func parseStorageLimit(value string) (int64, error) {
@@ -48,7 +49,7 @@ type settings struct {
 	mailLimits
 	storageLimit, maxStorage                                int64
 	registrationDisabled                                    bool
-	origin, siteKey, secret, digestKey                      string
+	origin, embedOrigin, siteKey, secret, digestKey         string
 	smtpHost, smtpPort, tlsMode, username, password, sender string
 }
 
@@ -108,6 +109,20 @@ func loadSettings() (settings, error) {
 	u, err := url.Parse(c.origin)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || c.origin != "https://"+u.Host {
 		return c, fmt.Errorf("invalid PUBLIC_ORIGIN")
+	}
+	c.embedOrigin = strings.TrimSpace(os.Getenv("EMBED_ORIGIN"))
+	if c.embedOrigin != "" {
+		u, err := url.Parse(c.embedOrigin)
+		if err != nil || c.embedOrigin != "https://"+u.Host || strings.HasSuffix(u.Host, ":") ||
+			!embedHost.MatchString(u.Hostname()) {
+			return c, fmt.Errorf("invalid EMBED_ORIGIN")
+		}
+		if u.Port() != "" {
+			port, err := strconv.Atoi(u.Port())
+			if err != nil || port < 1 || port > 65535 {
+				return c, fmt.Errorf("invalid EMBED_ORIGIN port")
+			}
+		}
 	}
 	port, err := strconv.Atoi(c.smtpPort)
 	if err != nil || port < 1 || port > 65535 {
