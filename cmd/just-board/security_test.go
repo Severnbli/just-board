@@ -1,0 +1,113 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestTurnstileSettings(t *testing.T) {
+	for name, value := range map[string]string{
+		"PUBLIC_ORIGIN": "https://example.org", "CODE_DIGEST_KEY": "test",
+		"SMTP_HOST": "smtp.example.org", "SMTP_PORT": "465", "SMTP_TLS_MODE": "implicit",
+		"SMTP_USERNAME": "test", "SMTP_PASSWORD": "test", "SMTP_FROM": "test@example.org",
+		"REGISTRATION_ENABLED": "true", "TURNSTILE_ENABLED": "true",
+		"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET": "secret",
+	} {
+		t.Setenv(name, value)
+	}
+	for _, missing := range []string{"TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"} {
+		t.Run(missing, func(t *testing.T) {
+			t.Setenv(missing, "")
+			if _, err := loadSettings(); err == nil {
+				t.Fatal("accepted incomplete Turnstile configuration")
+			}
+		})
+	}
+	t.Setenv("TURNSTILE_ENABLED", "false")
+	t.Setenv("TURNSTILE_SITE_KEY", "")
+	t.Setenv("TURNSTILE_SECRET", "")
+	if _, err := loadSettings(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCodeRequestPeerLimit(t *testing.T) {
+	a := testApp(t)
+	a.send = func(string, emailMessage) error { return nil }
+	for i := 0; i <= 10; i++ {
+		form := url.Values{"email": {fmt.Sprintf("user%d@example.org", i)}, "token": {"valid"}}
+		r := httptest.NewRequest("POST", "/auth/code", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", a.origin)
+		r.Header.Set("X-Forwarded-For", fmt.Sprintf("192.0.2.%d", i+1))
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		want := 204
+		if i == 10 {
+			want = 429
+		}
+		if w.Code != want {
+			t.Fatalf("request %d returned %d, want %d", i, w.Code, want)
+		}
+	}
+}
+
+func TestInvitationAcceptance(t *testing.T) {
+	a := testApp(t)
+	now := time.Now().Unix()
+	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner'),('guest@example.org','Guest');
+ INSERT INTO teams(name,creator) VALUES('<script>alert(1)</script>',1);
+ INSERT INTO invitations(id,email,sender,team,expires) VALUES
+ ('valid','guest@example.org',1,1,?),('cancelled','guest@example.org',1,1,?),('expired','guest@example.org',1,1,?);`, now+600, now+600, now-1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := func(id int, value string) (*http.Cookie, string) {
+		if _, err := a.db.Exec("INSERT INTO sessions VALUES(?,?,?)", hash(value), id, now+600); err != nil {
+			t.Fatal(err)
+		}
+		cookie := &http.Cookie{Name: "__Host-session", Value: value}
+		r := httptest.NewRequest("GET", "/invitations/valid", nil)
+		r.AddCookie(cookie)
+		return cookie, a.session(r).csrf
+	}
+	owner, ownerToken := session(1, "owner")
+	guest, guestToken := session(2, "guest")
+	if w := post(a, "/teams", url.Values{"csrf": {ownerToken}, "team": {"1"}, "action": {"cancel"}, "invite": {"cancelled"}}, owner); w.Code != 303 {
+		t.Fatal("cancel", w.Code)
+	}
+	r := httptest.NewRequest("GET", "/invitations/valid", nil)
+	r.AddCookie(guest)
+	page := httptest.NewRecorder()
+	a.ServeHTTP(page, r)
+	if page.Code != 200 || !strings.Contains(page.Body.String(), "&lt;script&gt;") {
+		t.Fatal("expected escaped team name")
+	}
+	for _, tc := range []struct {
+		id     string
+		cookie *http.Cookie
+		csrf   string
+		want   int
+	}{
+		{"valid", owner, ownerToken, 404},
+		{"valid", guest, ownerToken, 403},
+		{"cancelled", guest, guestToken, 404},
+		{"expired", guest, guestToken, 404},
+		{"valid", guest, guestToken, 303},
+		{"valid", guest, guestToken, 404},
+	} {
+		w := post(a, "/invitations/"+tc.id, url.Values{"csrf": {tc.csrf}}, tc.cookie)
+		if w.Code != tc.want {
+			t.Fatalf("%s: got %d, want %d", tc.id, w.Code, tc.want)
+		}
+	}
+	var count int
+	if err := a.db.QueryRow("SELECT count(*) FROM memberships WHERE account=2 AND team=1").Scan(&count); err != nil || count != 1 {
+		t.Fatal("missing membership", err)
+	}
+}
