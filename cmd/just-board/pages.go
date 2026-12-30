@@ -39,6 +39,7 @@ var pages = template.Must(template.New("pages").Parse(`
 {{define "role"}}{{if eq . 3}}Owner{{else if eq . 2}}Editor{{else}}Viewer{{end}}{{end}}
 {{define "roles"}}<select name="role" aria-label="Access level"><option value="1">Viewer</option><option value="2" {{if eq . 2}}selected{{end}}>Editor</option></select>{{end}}
 {{define "drawings"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Drawings</h1>
+<p>Storage for drawings you own – {{.Used}} of {{.Limit}} MB</p>
 <form method="post">{{template "csrf" .}}<label>Drawing name<input name="name" required maxlength="100"></label><button>Create drawing</button></form>
 {{range .List}}<article><a class="drawing" href="/drawings/{{.ID}}">{{.Name}}</a><span>{{template "role" .Role}}</span> <a href="/drawings/{{.ID}}?share=1">Sharing</a></article>{{else}}<p>Create your first drawing to get started.</p>{{end}}</section></main></body></html>{{end}}
 {{define "share"}}{{template "start"}}<a href="/drawings">Drawings</a> <a href="/drawings/{{.Drawing.ID}}">Open drawing</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>

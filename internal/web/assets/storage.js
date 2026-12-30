@@ -59,6 +59,11 @@ async function flush() {
     if (stopped) return
     if ([401, 403, 404].includes(reply.status)) return closeDrawing()
     if (reply.status === 409) return pause()
+    if (reply.status === 507) {
+      if (pending !== snapshot) timer = setTimeout(flush, 350)
+      else status.textContent = 'Owner storage limit reached. Reduce the drawing size to save.'
+      return
+    }
     if (reply.status === 400) {
       status.textContent = 'Drawing exceeds limits or contains invalid data'
       return
@@ -131,6 +136,10 @@ copy.onclick = async () => {
     const snapshot = pending
     const reply = await write('POST', snapshot)
     if ([401, 403, 404].includes(reply.status)) return closeDrawing()
+    if (reply.status === 507) {
+      status.textContent = 'Your storage limit prevents saving a copy.'
+      return
+    }
     if (!reply.ok) throw new Error('Copy failed')
     const { id } = await reply.json()
     if (pending !== snapshot) return

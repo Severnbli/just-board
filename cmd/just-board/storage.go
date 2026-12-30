@@ -3,17 +3,43 @@ package main
 import (
 	"database/sql"
 	"fmt"
-
+	"math/big"
 	"net/mail"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 
 	_ "modernc.org/sqlite"
 )
 
+const defaultStorageLimit = 10_000_000
+
+var storageSize = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)$`)
+
+func parseStorageLimit(value string) (int64, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return defaultStorageLimit, nil
+	}
+	parts := storageSize.FindStringSubmatch(strings.ToUpper(value))
+	if parts != nil {
+		units := map[string]int64{
+			"B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12,
+			"KIB": 1 << 10, "MIB": 1 << 20, "GIB": 1 << 30, "TIB": 1 << 40,
+		}
+		size, _ := new(big.Rat).SetString(parts[1])
+		size.Mul(size, big.NewRat(units[parts[2]], 1))
+		if size.IsInt() && size.Sign() > 0 && size.Num().IsInt64() {
+			return size.Num().Int64(), nil
+		}
+	}
+	return 0, fmt.Errorf("USER_STORAGE_LIMIT must specify a positive whole number of bytes, such as 10MB or 0.5GB")
+}
+
 type settings struct {
+	storageLimit                                            int64
 	registrationDisabled                                    bool
 	origin, siteKey, secret, digestKey                      string
 	smtpHost, smtpPort, tlsMode, username, password, sender string
@@ -37,6 +63,11 @@ func loadSettings() (settings, error) {
 		c.registrationDisabled = true
 	default:
 		return c, fmt.Errorf("REGISTRATION_ENABLED must be true or false")
+	}
+	var err error
+	c.storageLimit, err = parseStorageLimit(os.Getenv("USER_STORAGE_LIMIT"))
+	if err != nil {
+		return c, err
 	}
 	switch strings.TrimSpace(os.Getenv("TURNSTILE_ENABLED")) {
 	case "", "true":

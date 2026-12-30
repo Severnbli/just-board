@@ -136,9 +136,9 @@ func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
 		w.WriteHeader(404)
 		return
 	}
-	var revision int
+	var revision, owner int
 	var snapshot string
-	if tx.QueryRow("SELECT revision,snapshot FROM drawings WHERE id=?", id).Scan(&revision, &snapshot) != nil {
+	if tx.QueryRow("SELECT revision,snapshot,owner FROM drawings WHERE id=?", id).Scan(&revision, &snapshot, &owner) != nil {
 		w.WriteHeader(500)
 		return
 	}
@@ -152,11 +152,33 @@ func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
 		w.WriteHeader(401)
 		return
 	}
-	if r.Method == "POST" {
-		if d.Role < 2 {
-			w.WriteHeader(403)
+	if d.Role < 2 {
+		w.WriteHeader(403)
+		return
+	}
+	copying := r.Method == "POST"
+	growth := len(input.Snapshot)
+	if copying {
+		owner = u.id
+	} else {
+		if input.Revision == nil || revision != *input.Revision {
+			w.WriteHeader(409)
 			return
 		}
+		growth -= len(snapshot)
+	}
+	if growth > 0 {
+		used, err := storageUsed(tx, owner)
+		if err != nil {
+			w.WriteHeader(500)
+			return
+		}
+		if used > a.storageLimit-int64(growth) {
+			w.WriteHeader(http.StatusInsufficientStorage)
+			return
+		}
+	}
+	if copying {
 		result, err := tx.Exec("INSERT INTO drawings(owner,name,snapshot) VALUES(?,?,?)", u.id, "Copy of "+d.Name, string(input.Snapshot))
 		if err != nil || tx.Commit() != nil {
 			w.WriteHeader(500)
@@ -164,14 +186,6 @@ func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
 		}
 		copyID, _ := result.LastInsertId()
 		json.NewEncoder(w).Encode(map[string]int64{"id": copyID})
-		return
-	}
-	if d.Role < 2 {
-		w.WriteHeader(403)
-		return
-	}
-	if input.Revision == nil || revision != *input.Revision {
-		w.WriteHeader(409)
 		return
 	}
 	if _, err = tx.Exec("UPDATE drawings SET snapshot=?,revision=revision+1 WHERE id=?", string(input.Snapshot), d.ID); err != nil || tx.Commit() != nil {

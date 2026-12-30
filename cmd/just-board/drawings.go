@@ -22,6 +22,16 @@ type grant struct {
 	Source, Name string
 }
 
+func storageMB(bytes int64) string {
+    return strconv.FormatFloat(float64(bytes)/1e6, 'f', -1, 64)
+}
+
+func storageUsed(db interface{ QueryRow(string, ...any) *sql.Row }, owner int) (int64, error) {
+	var used int64
+	err := db.QueryRow("SELECT coalesce(sum(length(CAST(snapshot AS BLOB))),0) FROM drawings WHERE owner=?", owner).Scan(&used)
+	return used, err
+}
+
 func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 	path := strings.TrimPrefix(r.URL.Path, "/drawings")
 	if path == "" {
@@ -31,13 +41,33 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 				w.WriteHeader(400)
 				return
 			}
-			result, err := a.db.Exec("INSERT INTO drawings(owner,name) VALUES(?,?)", u.id, name)
+			tx, err := a.db.Begin()
 			if err != nil {
+				w.WriteHeader(500)
+				return
+			}
+			defer tx.Rollback()
+			used, err := storageUsed(tx, u.id)
+			if err != nil {
+				w.WriteHeader(500)
+				return
+			}
+			if used > a.storageLimit-int64(len("[]")) {
+				http.Error(w, "Account storage limit reached. Reduce the size of your drawings before creating another.", http.StatusInsufficientStorage)
+				return
+			}
+			result, err := tx.Exec("INSERT INTO drawings(owner,name) VALUES(?,?)", u.id, name)
+			if err != nil || tx.Commit() != nil {
 				w.WriteHeader(500)
 				return
 			}
 			id, _ := result.LastInsertId()
 			http.Redirect(w, r, "/drawings/"+strconv.FormatInt(id, 10), 303)
+			return
+		}
+		used, err := storageUsed(a.db, u.id)
+		if err != nil {
+			w.WriteHeader(500)
 			return
 		}
 		rows, err := a.db.Query(accessQuery+" GROUP BY d.id HAVING effective>0 ORDER BY d.name", u.id, u.id, u.id)
@@ -55,7 +85,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 			}
 			list = append(list, item)
 		}
-		render(w, "drawings", map[string]any{"CSRF": u.csrf, "List": list})
+		render(w, "drawings", map[string]any{"CSRF": u.csrf, "List": list, "Used": storageMB(used), "Limit": storageMB(a.storageLimit)})
 		return
 	}
 	id, err := strconv.Atoi(strings.TrimPrefix(path, "/"))
