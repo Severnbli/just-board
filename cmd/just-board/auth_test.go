@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,7 +12,12 @@ import (
 )
 
 func testApp(t *testing.T) *app {
-	db, err := openStore(filepath.Join(t.TempDir(), "test.db"))
+	return testAppAt(t, filepath.Join(t.TempDir(), "test.db"))
+}
+
+func testAppAt(t *testing.T, path string) *app {
+	t.Helper()
+	db, err := openStore(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +115,8 @@ func TestNicknameSubmission(t *testing.T) {
 
 func TestChallengeLimits(t *testing.T) {
 	a := testApp(t)
-	a.send = func(to, subject, body string) error { return nil }
+	var code string
+	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
 	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
 	result := post(a, "/auth/code", data, nil)
 	if result.Code != 204 {
@@ -121,8 +129,115 @@ func TestChallengeLimits(t *testing.T) {
 	for range 5 {
 		post(a, "/auth/verify", url.Values{"code": {"wrong"}}, challenge)
 	}
+	if post(a, "/auth/verify", url.Values{"code": {code}}, challenge).Code != 400 {
+		t.Fatal("accepted correct code after five failures")
+	}
 	var failures int
 	if err := a.db.QueryRow("SELECT failures FROM challenges").Scan(&failures); err != nil || failures != 5 {
 		t.Fatal(failures, err)
+	}
+}
+
+func TestCodeLifecycle(t *testing.T) {
+	a := testApp(t)
+	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
+	var code string
+	a.send = func(to, subject, body string) error {
+		code = body[:6]
+		return nil
+	}
+	issue := func() *http.Cookie {
+		t.Helper()
+		w := post(a, "/auth/code", data, nil)
+		if w.Code != 204 {
+			t.Fatal(w.Code)
+		}
+		return w.Result().Cookies()[0]
+	}
+	first := issue()
+	oldCode := code
+	if _, err := a.db.Exec("UPDATE attempts SET created=created-60"); err != nil {
+		t.Fatal(err)
+	}
+	second := issue()
+	if post(a, "/auth/verify", url.Values{"code": {oldCode}}, first).Code != 400 {
+		t.Fatal("resend left the first challenge valid")
+	}
+	if _, err := a.db.Exec("UPDATE challenges SET expires=0"); err != nil {
+		t.Fatal(err)
+	}
+	if post(a, "/auth/verify", url.Values{"code": {code}}, second).Code != 400 {
+		t.Fatal("accepted expired code")
+	}
+	if _, err := a.db.Exec("UPDATE attempts SET created=created-60"); err != nil {
+		t.Fatal(err)
+	}
+	a.send = func(to, subject, body string) error {
+		return errors.New("delivery failed")
+	}
+	failed := post(a, "/auth/code", data, nil)
+	if failed.Code != 503 || len(failed.Result().Cookies()) != 0 {
+		t.Fatal("unexpected response after delivery failure", failed.Code)
+	}
+	var count int
+	if err := a.db.QueryRow("SELECT count(*) FROM challenges").Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
+	if _, err := a.db.Exec("UPDATE attempts SET created=created-60"); err != nil {
+		t.Fatal(err)
+	}
+	if post(a, "/auth/code", data, nil).Code != 429 {
+		t.Fatal("delivery failure bypassed the three-request limit")
+	}
+}
+
+func TestSignInRateLimits(t *testing.T) {
+	a := testApp(t)
+	a.send = func(to, subject, body string) error { return nil }
+	for i := 0; i <= 10; i++ {
+		data := url.Values{"email": {fmt.Sprintf("user%d@example.org", i)}, "token": {"valid"}}
+		want := 204
+		if i == 10 {
+			want = 429
+		}
+		if got := post(a, "/auth/code", data, nil).Code; got != want {
+			t.Fatalf("request %d returned %d", i+1, got)
+		}
+	}
+	for i := 0; i <= 30; i++ {
+		want := 400
+		if i == 30 {
+			want = 429
+		}
+		if got := post(a, "/auth/verify", url.Values{"code": {"000000"}}, nil).Code; got != want {
+			t.Fatalf("verification %d returned %d", i+1, got)
+		}
+	}
+}
+
+func TestSessionRestartAndLogout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	a := testAppAt(t, path)
+	var code string
+	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	issue := post(a, "/auth/code", url.Values{"email": {"a@example.org"}, "token": {"valid"}}, nil)
+	login := post(a, "/auth/verify", url.Values{"code": {code}}, issue.Result().Cookies()[0])
+	session := login.Result().Cookies()[1]
+	if session.Name != "__Host-session" || session.MaxAge != 30*86400 || !session.Secure || !session.HttpOnly || session.Path != "/" || session.SameSite != http.SameSiteLaxMode {
+		t.Fatal("unexpected session cookie settings")
+	}
+	if err := a.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	a = testAppAt(t, path)
+	r := httptest.NewRequest("GET", "/account", nil)
+	r.AddCookie(session)
+	u := a.session(r)
+	if u.email != "a@example.org" || u.csrf == "" {
+		t.Fatal("session lost after restart")
+	}
+	logout := post(a, "/logout", url.Values{"csrf": {u.csrf}}, session)
+	if logout.Code != 303 || logout.Result().Cookies()[0].MaxAge >= 0 || a.session(r).id != 0 {
+		t.Fatal("logout failed to revoke session")
 	}
 }
