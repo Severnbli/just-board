@@ -74,6 +74,7 @@ Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove it. On mac
 
 Select All or Ctrl+A selects every figure and switches to Move.
 
+- Right-click a figure and choose Bring to Front (Ctrl+F) or Send to Back (Ctrl+B). The shortcuts also work with the menu closed. Selected figures move together and keep their relative order. Links always appear below every figure.
 - Right-click a selected item to keep the selection, another item to select it alone, or empty space to clear the selection.
 - Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied shape on the right-click point.
 - Backspace also deletes the selection. Deleting a figure removes its attached links.
