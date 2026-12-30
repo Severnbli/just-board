@@ -111,7 +111,7 @@ func loadSettings() (settings, error) {
 		return c, fmt.Errorf("invalid PUBLIC_ORIGIN")
 	}
 	c.embedOrigin = strings.TrimSpace(os.Getenv("EMBED_ORIGIN"))
-	if c.embedOrigin != "" {
+	if c.embedOrigin != "" && c.embedOrigin != "*" {
 		u, err := url.Parse(c.embedOrigin)
 		if err != nil || c.embedOrigin != "https://"+u.Host || strings.HasSuffix(u.Host, ":") ||
 			!embedHost.MatchString(u.Hostname()) {

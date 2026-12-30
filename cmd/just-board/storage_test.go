@@ -66,15 +66,20 @@ func TestDrawingPublicIDMigration(t *testing.T) {
 		a.ServeHTTP(w, r)
 		return w
 	}
-	old := get("/drawings/1")
+	for _, path := range []string{"/drawings", "/drawings/1", "/api/drawings/1"} {
+		if get(path).Code != 404 {
+			t.Fatalf("unexpected old route %s", path)
+		}
+	}
+	old := get("/boards/1")
 	target := old.Header().Get("Location")
-	if old.Code != 302 || len(target) != len("/drawings/")+64 || nextPath(target) != target {
+	if old.Code != 302 || len(target) != len("/boards/")+64 || nextPath(target) != target {
 		t.Fatal(old.Code, target)
 	}
-	if get("/drawings/2").Header().Get("Location") == target || get(target).Code != 200 || get("/api"+target).Code != 200 {
+	if get("/boards/2").Header().Get("Location") == target || get(target).Code != 200 || get("/api"+target).Code != 200 {
 		t.Fatal("drawing IDs must be unique and usable")
 	}
-	if get("/api/drawings/1").Code != 404 || !strings.Contains(get("/drawings").Body.String(), target) {
+	if get("/api/boards/1").Code != 404 || !strings.Contains(get("/boards").Body.String(), target) {
 		t.Fatal("expected public drawing links")
 	}
 }

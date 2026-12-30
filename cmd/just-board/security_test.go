@@ -48,10 +48,39 @@ func TestEmbedOrigin(t *testing.T) {
 			t.Fatalf("accepted %q", origin)
 		}
 	}
-	t.Setenv("EMBED_ORIGIN", "https://wiki.example.org:8443")
-	c, err := loadSettings()
-	if err != nil || c.embedOrigin != "https://wiki.example.org:8443" {
-		t.Fatal("expected a valid embed origin")
+	for _, origin := range []string{"*", "https://wiki.example.org:8443"} {
+		t.Setenv("EMBED_ORIGIN", origin)
+		c, err := loadSettings()
+		if err != nil || c.embedOrigin != origin {
+			t.Fatalf("expected valid embed origin %q", origin)
+		}
+	}
+}
+
+func TestEmbeddedBoardSession(t *testing.T) {
+	a := testApp(t)
+	path := "/boards/" + strings.Repeat("a", 64)
+	for _, origin := range []string{"", "*", "https://wiki.example.org"} {
+		a.embedOrigin = origin
+		w := httptest.NewRecorder()
+		a.cookie(w, "session", "test", 60)
+		cookie := w.Result().Cookies()[0]
+		if !cookie.Secure || !cookie.HttpOnly || (cookie.SameSite == http.SameSiteNoneMode) != (origin != "") {
+			t.Fatal("unexpected session cookie policy")
+		}
+		for _, target := range []string{path, path + "?share=1", "/account"} {
+			r := httptest.NewRequest("GET", target, nil)
+			r.Header.Set("Sec-Fetch-Dest", "iframe")
+			w := httptest.NewRecorder()
+			a.ServeHTTP(w, r)
+			if origin != "" && target == path {
+				if w.Code != 200 || !strings.Contains(w.Body.String(), "open-board") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors "+origin) {
+					t.Fatal("missing embedded session prompt")
+				}
+			} else if w.Code != 303 || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+				t.Fatal("unexpected framing permission")
+			}
+		}
 	}
 }
 

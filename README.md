@@ -48,7 +48,7 @@ Compose stores the database in the `board-data` volume. See [backup and restore]
 
 ## Embed a board in Outline
 
-1. Serve Outline and Just Board over HTTPS on the same site, for example `wiki.example.org` and `board.example.org`. The browser needs to send Just Board’s SameSite=Lax session cookie inside the frame.
-2. Set `EMBED_ORIGIN=https://wiki.example.org` in Just Board’s `.env` and run `docker compose up -d --force-recreate just-board`. Make sure the reverse proxy allows the editor’s framing policy and Outline permits frames from Just Board.
+1. Serve both sites over HTTPS. They can use different domains.
+2. Set `EMBED_ORIGIN=https://wiki.example.org` in Just Board’s `.env` and run `docker compose up -d --force-recreate just-board`. Use `EMBED_ORIGIN=*` to allow any website to frame boards, including untrusted sites that could disguise editor controls. Make sure the reverse proxy allows the editor’s framing policy and Outline permits frames from Just Board.
 3. Sign in to Just Board in a separate tab. Open the board, grant access through Sharing and copy its full URL from the address bar.
-4. In the Outline document, choose [`/embed`](https://docs.getoutline.com/s/guide/doc/embeds-bqUBtgpqR0) and paste the board URL. Each reader needs a Just Board session and permission to view or edit the board. If the frame is blank, sign in directly and reload the document.
+4. In the Outline document, choose [`/embed`](https://docs.getoutline.com/s/guide/doc/embeds-bqUBtgpqR0) and paste the board URL (`/boards/<id>`). Each reader needs a Just Board session and permission to view or edit the board. Sign out and back in after enabling embedding to refresh your session cookie. If the frame requests access, open Just Board in a new tab, sign in, then choose Open board in the frame and allow session access.

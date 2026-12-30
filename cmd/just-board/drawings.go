@@ -65,8 +65,15 @@ func (a *app) allowGrowth(w http.ResponseWriter, tx *sql.Tx, owner, growth int) 
 	return true
 }
 
+func (a *app) allowBoardFrame(w http.ResponseWriter) {
+	if a.embedOrigin != "" {
+		policy := w.Header().Get("Content-Security-Policy")
+		w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
+	}
+}
+
 func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
-	path := strings.TrimPrefix(r.URL.Path, "/drawings")
+	path := strings.TrimPrefix(r.URL.Path, "/boards")
 	if path == "" {
 		if r.Method == "POST" {
 			name := strings.TrimSpace(r.PostForm.Get("name"))
@@ -89,7 +96,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 				w.WriteHeader(500)
 				return
 			}
-			http.Redirect(w, r, "/drawings/"+publicID, 303)
+			http.Redirect(w, r, "/boards/"+publicID, 303)
 			return
 		}
 		used, err := storageUsed(a.db, u.id)
@@ -133,7 +140,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if d.PublicID != publicID {
-		target := "/drawings/" + d.PublicID
+		target := "/boards/" + d.PublicID
 		if r.URL.Query().Get("share") == "1" {
 			target += "?share=1"
 		}
@@ -150,10 +157,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if r.URL.Query().Get("share") != "1" {
-		if a.embedOrigin != "" {
-			policy := w.Header().Get("Content-Security-Policy")
-			w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
-		}
+		a.allowBoardFrame(w)
 		r.URL.Path = "/"
 		http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 		return
@@ -255,7 +259,7 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 		if action == "delete" {
 			notice = "deleted"
 		}
-		http.Redirect(w, r, "/drawings?notice="+notice, 303)
+		http.Redirect(w, r, "/boards?notice="+notice, 303)
 		return
 	}
 	http.Redirect(w, r, r.URL.Path+"?share=1&notice=saved", 303)

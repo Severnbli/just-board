@@ -55,6 +55,6 @@ verify.onsubmit = async event => {
   event.preventDefault()
   if (await submit('verify', new URLSearchParams(new FormData(verify)))) {
     const next = new URLSearchParams(location.search).get('next')
-    location.assign(/^\/(drawings(\/\d+)?|account|invitations\/[a-f0-9]+)$/.test(next) ? next : '/drawings')
+    location.assign(/^\/(boards(\/(?:\d+|[a-f0-9]{64}))?|account|invitations\/[a-f0-9]+)$/.test(next) ? next : '/boards')
   }
 }

@@ -87,8 +87,12 @@ func (a *app) allowEmail(tx *sql.Tx) bool {
 	return limit(tx, "outgoing-email", "", a.total, 0)
 }
 
-func cookie(w http.ResponseWriter, name, value string, seconds int) {
-	http.SetCookie(w, &http.Cookie{Name: "__Host-" + name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: seconds})
+func (a *app) cookie(w http.ResponseWriter, name, value string, seconds int) {
+	sameSite := http.SameSiteLaxMode
+	if name == "session" && a.embedOrigin != "" {
+		sameSite = http.SameSiteNoneMode
+	}
+	http.SetCookie(w, &http.Cookie{Name: "__Host-" + name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: sameSite, MaxAge: seconds})
 }
 
 func readCookie(r *http.Request, name string) string {
@@ -156,7 +160,7 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 		http.Error(w, "Email delivery failed. Try again later.", 503)
 		return
 	}
-	cookie(w, "challenge", id, 600)
+	a.cookie(w, "challenge", id, 600)
 	w.WriteHeader(204)
 }
 
@@ -210,18 +214,18 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 		w.WriteHeader(503)
 		return
 	}
-	cookie(w, "challenge", "", -1)
-	cookie(w, "session", session, lifetime)
+	a.cookie(w, "challenge", "", -1)
+	a.cookie(w, "session", session, lifetime)
 	w.WriteHeader(204)
 }
 
-var destination = regexp.MustCompile("^/(?:drawings(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account)$")
+var destination = regexp.MustCompile("^/(?:boards(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account)$")
 
 func nextPath(path string) string {
 	if destination.MatchString(path) {
 		return path
 	}
-	return "/drawings"
+	return "/boards"
 }
 
 type user struct {
@@ -252,12 +256,16 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
 	}
 	w.Header().Set("Content-Security-Policy", policy)
+	if path == "/drawings" || strings.HasPrefix(path, "/drawings/") || strings.HasPrefix(path, "/api/drawings/") {
+		http.NotFound(w, r)
+		return
+	}
 	if r.Method == "POST" || r.Method == "PUT" {
 		if r.Header.Get("Origin") != a.origin {
 			w.WriteHeader(403)
 			return
 		}
-		if !strings.HasPrefix(path, "/api/drawings/") {
+		if !strings.HasPrefix(path, "/api/boards/") {
 			if r.Method == "PUT" {
 				w.WriteHeader(405)
 				return
@@ -315,6 +323,12 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	u := a.session(r)
 	if u.id == 0 {
+		if r.Method == "GET" && r.Header.Get("Sec-Fetch-Dest") == "iframe" && a.embedOrigin != "" &&
+			strings.HasPrefix(path, "/boards/") && nextPath(path) == path && r.URL.Query().Get("share") != "1" {
+			a.allowBoardFrame(w)
+			render(w, "embed", path)
+			return
+		}
 		if r.Method == "GET" && !strings.HasPrefix(path, "/assets/") && !strings.HasPrefix(path, "/api/") {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(nextPath(path)), 303)
 		} else {
@@ -323,7 +337,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")
-	if strings.HasPrefix(path, "/api/drawings/") {
+	if strings.HasPrefix(path, "/api/boards/") {
 		if u.nickname == "" {
 			w.WriteHeader(403)
 			return
@@ -340,7 +354,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(503)
 			return
 		}
-		cookie(w, "session", "", -1)
+		a.cookie(w, "session", "", -1)
 		http.Redirect(w, r, "/login", 303)
 		return
 	}
@@ -377,7 +391,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.invitation(w, r, u)
 		return
 	}
-	if path == "/drawings" || strings.HasPrefix(path, "/drawings/") {
+	if path == "/boards" || strings.HasPrefix(path, "/boards/") {
 		a.drawings(w, r, u)
 		return
 	}
@@ -386,7 +400,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "/" {
-		http.Redirect(w, r, "/drawings", 303)
+		http.Redirect(w, r, "/boards", 303)
 		return
 	}
 	if !strings.HasPrefix(path, "/assets/") {

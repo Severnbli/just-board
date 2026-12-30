@@ -3,13 +3,14 @@ const status = document.querySelector('output')
 const conflict = document.querySelector('#conflict')
 const response = await fetch(endpoint)
 if (!response.ok) {
-  location.replace('/drawings')
+  location.replace('/boards')
   throw new Error('Drawing unavailable')
 }
 
 export const drawing = await response.json()
 document.title = 'Just Board | ' + drawing.name
-export const key = 'just-board:' + drawing.account + ':' + location.pathname
+// Keep existing drafts, view settings and tools under their original storage keys.
+export const key = 'just-board:' + drawing.account + ':/drawings/' + location.pathname.slice('/boards/'.length)
 const draftKey = 'draft:' + key
 
 // Resolve old storage keys through the authenticated redirect before moving a draft.
@@ -25,7 +26,7 @@ async function migrateLegacyStorage() {
     }
   }
   for (const id of paths) {
-    const redirect = await fetch('/drawings/' + id)
+    const redirect = await fetch('/boards/' + id)
     if (!redirect.redirected || redirect.url !== location.href.split('#')[0]) continue
     for (const [type, storage] of entries) {
       const oldKey = type + prefix + id
@@ -61,7 +62,7 @@ function closeDrawing() {
   clearTimeout(timer)
   pending = undefined
   store()
-  location.replace('/drawings')
+  location.replace('/boards')
 }
 
 function pause() {
@@ -176,7 +177,7 @@ copy.onclick = async () => {
     stopped = true
     pending = undefined
     store()
-    location.assign('/drawings/' + id)
+    location.assign('/boards/' + id)
   } catch {
     status.textContent = 'Copy failed. Try again.'
   } finally {

@@ -102,13 +102,13 @@ func TestNicknameSubmission(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Referrer-Policy") != "same-origin" {
 		t.Fatal(w.Code, w.Header().Get("Referrer-Policy"))
 	}
-	form := url.Values{"nickname": {"Alex"}, "next": {"/drawings"}}
+	form := url.Values{"nickname": {"Alex"}, "next": {"/boards"}}
 	if post(a, path, form, session).Code != 403 {
 		t.Fatal("accepted missing CSRF token")
 	}
 	form.Set("csrf", a.session(page).csrf)
 	result := post(a, path, form, session)
-	if result.Code != 303 || result.Header().Get("Location") != "/drawings" || a.session(page).nickname != "Alex" {
+	if result.Code != 303 || result.Header().Get("Location") != "/boards" || a.session(page).nickname != "Alex" {
 		t.Fatal("nickname submission failed", result.Code)
 	}
 	form.Set("nickname", "Sam")
