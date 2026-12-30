@@ -14,7 +14,7 @@ export function prepareSnapshot(shapes) {
 
   for (const link of shapes) {
     if (link.type !== 'link') continue
-    faceEachOther(shapes, link.from, link.to)
+    if (!link.manual) faceEachOther(shapes, link.from, link.to)
     if (link.relativeControls) continue
     const from = resolvePoint(shapes, link.from)
     const to = resolvePoint(shapes, link.to)

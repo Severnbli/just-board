@@ -16,7 +16,9 @@ Leave deployment-specific values blank in the template. When refreshing a privat
 
 # Branches and releases
 
-Create a feature branch from `dev` for each change. Commit on the feature branch, push it and open a pull request targeting `dev`. Never commit directly to `dev` or `main`. When the user requests a release, open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
+Create a feature branch from `dev` for each change. Commit on the feature branch and push it. Never commit directly to `dev` or `main`.
+
+Open a pull request only when the user explicitly asks for one. Target `dev` for feature branches and `main` for releases from `dev`. If a pull request for those branches is already open, use it.
 
 Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against the target branch. Remove the prompts before submitting.
 
@@ -51,7 +53,7 @@ In Move, Select or Pan, Ctrl+left-click a shape to toggle it in the selection. S
 
 Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
-While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels, converted to board units at the current zoom.
+While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
 
 Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or left-drag a box around shapes. The box selects any shape whose bounds it touches. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
 
@@ -66,7 +68,9 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 
 ## Links
 
-Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their nearest borders. Simple stays straight. Curved starts with a random bend. In Move, drag either link to slide both endpoints along their borders. Curved links randomize once per drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Select the link and drag either white endpoint with a blue border along a border or onto another figure. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. As a figure moves, attached endpoints continuously follow the direction between the figure centers. Curved links keep their bend throughout the movement. Select a link and click the reset arrow for Simple or the die for Curved to reconnect the nearest borders. The die also randomizes the bend. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link.
+Select a link and change Type in the inspector to switch between Simple and Curved. The endpoints stay in place. Switching to Curved generates a new bend.
+
+Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their borders along the line between their centers. Simple stays straight. Curved starts with a random bend. In Move, drag either link to slide both endpoints along their borders. An automatic Curved link randomizes once on its first drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Select the link and drag either white endpoint with a blue border along a border or onto another figure. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. Automatic links follow the direction between figure centers as a figure moves. Dragging a link, endpoint or control point switches the link to manual placement. Both endpoints then stay at their chosen spots on the figures and the bend keeps its relative shape as figures move. Select a link and click the reset arrow for Simple or the die for Curved to restore automatic placement and reconnect the nearest borders. The die also randomizes the bend. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link.
 
 ## View and focus
 

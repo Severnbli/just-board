@@ -297,11 +297,13 @@ function connect(event) {
     render()
     return
   }
-  nearestBorders(shapes, pendingPoint, point)
-  const first = resolvePoint(shapes, pendingPoint)
+  if (pendingPoint.id === point.id) return
+  const from = { ...pendingPoint }
+  faceEachOther(shapes, from, point, true)
+  const first = resolvePoint(shapes, from)
   const second = resolvePoint(shapes, point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
-  const link = { type: 'link', variant: linkButton.dataset.variant, from: pendingPoint, to: point, relativeControls: true }
+  const link = { type: 'link', variant: linkButton.dataset.variant, from, to: point, relativeControls: true }
   randomizeLink(shapes, link)
   shapes.push(link)
   selected = [link]
@@ -363,7 +365,7 @@ function positionLinkTools() {
 
 function movedLinks() {
   const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
-  return shapes.filter(link => link.type === 'link' && (ids.has(link.from.id) || ids.has(link.to.id)))
+  return shapes.filter(link => link.type === 'link' && !link.manual && (ids.has(link.from.id) || ids.has(link.to.id)))
 }
 
 function updateMovedLinks() {
@@ -374,6 +376,7 @@ linkTools.onpointerdown = event => event.stopPropagation()
 linkTools.onclick = () => {
   if (drag || preview || linkTools.hidden) return
   const [link] = selected
+  delete link.manual
   nearestBorders(shapes, link.from, link.to)
   randomizeLink(shapes, link)
   render()
@@ -418,6 +421,23 @@ function selectionBounds() {
 
 const inspector = document.querySelector('aside')
 const figureName = document.querySelector('#figureName')
+const linkType = document.querySelector('#linkType')
+
+linkType.onchange = () => {
+  const [link] = selected
+  if (link?.type !== 'link' || link.variant === linkType.value) return
+  link.variant = linkType.value
+  if (link.variant === 'simple') {
+    delete link.startControl
+    delete link.endControl
+  } else {
+    randomizeLink(shapes, link)
+  }
+  render()
+  save()
+}
+
+linkType.onkeydown = event => event.stopPropagation()
 
 const properties = document.querySelector('#properties')
 const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
@@ -446,8 +466,10 @@ function renderInspector() {
   const group = selected.length > 1
   const link = first.type === 'link'
   properties.hidden = link
+  linkType.parentElement.hidden = !link
   if (link) {
     figureName.textContent = 'Link'
+    linkType.value = first.variant === 'simple' ? 'simple' : 'curved'
     return
   }
   const figures = selected.filter(shape => shape.type !== 'link')
@@ -479,6 +501,16 @@ function renderInspector() {
 
 function resizeSelection(bounds, positions, scale) {
   boardCore.resize(bounds, positions, selected, scale)
+  selected.forEach((shape, index) => {
+    const original = positions[index]
+    const ratio = shape.size / original.size
+    for (const field of ['title', 'description']) {
+      if (field === 'description' && shape.variant !== 'note') continue
+      const key = field + 'FontSize'
+      if (ratio === 1 && !Object.hasOwn(original, key)) delete shape[key]
+      else shape[key] = fontSize(original, field) * ratio
+    }
+  })
 }
 
 function applyProperty(input) {
@@ -503,7 +535,7 @@ function applyProperty(input) {
       updateMovedLinks()
     } else {
       const extent = name === 'height' ? bounds.height : bounds.width
-      resizeSelection(bounds, selected, value / extent)
+      resizeSelection(bounds, selected.map(shape => ({ ...shape })), value / extent)
     }
   }
   render()
@@ -580,12 +612,17 @@ document.addEventListener('mouseup', event => {
 })
 
 function finishAdjustment(cancel) {
-  const { input, id, originals, links, moved } = adjustment
+  const { input, id, originals, links, moved, extent } = adjustment
   adjustment = null
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
     selected.forEach((shape, index) => {
+      if (extent) {
+        for (const key of ['titleFontSize', 'descriptionFontSize']) {
+          if (!Object.hasOwn(originals[index], key)) delete shape[key]
+        }
+      }
       if (!Object.hasOwn(originals[index], input.name)) delete shape[input.name]
       Object.assign(shape, originals[index])
     })
@@ -728,12 +765,17 @@ board.addEventListener('pointerdown', event => {
   event.preventDefault()
   event.stopPropagation()
   placingWithRightButton = event.button === 2
-  const size = preview.offsetWidth / view.scale
+  const screenSize = preview.offsetWidth
+  const size = screenSize / view.scale
+  const titleFontSize = fontSize({ size: screenSize }) / view.scale
   const type = preview.classList.contains('circle') ? 'circle' : 'square'
   const x = (event.clientX - view.x) / view.scale - size / 2
   const y = (event.clientY - view.y) / view.scale - size / 2
-  selected = [{ type, size, x, y }]
-  if (preview.classList.contains('note')) selected[0].variant = 'note'
+  selected = [{ type, size, x, y, titleFontSize }]
+  if (preview.classList.contains('note')) {
+    selected[0].variant = 'note'
+    selected[0].descriptionFontSize = titleFontSize
+  }
   shapes.push(...selected)
   lastClick = null
   activateMode('move')
@@ -938,6 +980,7 @@ board.onpointermove = event => {
           x: (event.clientX - view.x) / view.scale,
           y: (event.clientY - view.y) / view.scale
         })
+        drag.link.manual = true
         render()
         return
       }
@@ -952,6 +995,7 @@ board.onpointermove = event => {
       } else {
         drag.link[drag.key] = point
       }
+      drag.link.manual = true
       render()
     }
     return
@@ -1005,13 +1049,13 @@ board.onpointermove = event => {
         const b = resolvePoint(shapes, to)
         if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
         if (!drag.bend && Math.hypot(dx, dy) <= 4) return
-        if (shape.variant === 'simple') {
-          Object.assign(shape, { from, to })
+        if (shape.variant === 'simple' || initial.manual) {
+          Object.assign(shape, { from, to, manual: true })
           return
         }
         // Keep one random sample throughout the drag, including pointer release.
         drag.bend ||= randomBend()
-        const moved = { from, to }
+        const moved = { from, to, manual: true }
         if (applyBend(shapes, moved, drag.bend)) Object.assign(shape, moved)
         return
       }

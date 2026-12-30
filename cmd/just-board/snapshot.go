@@ -20,7 +20,7 @@ type shape struct {
 	ID                                                        int
 	X, Y, Size, Roundness, TitleFontSize, DescriptionFontSize float64
 	From, To, StartControl, EndControl                        *point
-	RelativeControls                                          bool
+	RelativeControls, Manual                                  bool
 }
 
 func bounded(values ...float64) bool {
