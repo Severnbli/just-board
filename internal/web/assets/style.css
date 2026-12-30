@@ -229,7 +229,7 @@
     font-size: 13px;
     color: #536477;
   }
-  aside input, aside textarea {
+  aside input, aside textarea, aside select {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -242,7 +242,7 @@
     color: #233344;
     user-select: text;
   }
-  aside input:focus, aside textarea:focus { outline: 2px solid #3658e4 }
+  aside input:focus, aside textarea:focus, aside select:focus { outline: 2px solid #3658e4 }
   aside input[type="number"] { cursor: ew-resize; touch-action: none; appearance: textfield }
   aside input[type="number"]::-webkit-inner-spin-button { appearance: none }
   aside input[type="number"]:focus { cursor: text }
@@ -315,6 +315,6 @@
     footer { max-width: calc(100vw - 160px); font-size: 12px }
     aside { top: 126px; padding: 10px; max-height: calc(100dvh - 200px) }
     aside .textFields:not([hidden]) { grid-template-columns: 1fr }
-    aside input, aside textarea { font-size: 16px }
+    aside input, aside textarea, aside select { font-size: 16px }
     #coordinates { white-space: pre-wrap; overflow-wrap: anywhere }
   }
