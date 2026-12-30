@@ -32,10 +32,12 @@ func TestDrawingAccess(t *testing.T) {
 			t.Fatalf("got %d, want %d", w.Code, expected)
 		}
 	}
-	const input = `{"revision":0,"snapshot":[{"type":"circle","size":10}]}`
+	request(`{"revision":0,"snapshot":[{"type":"circle","size":10,"color":"red"}]}`, 400)
+	const input = `{"revision":0,"snapshot":[{"type":"circle","size":10,"color":"#12abEF"}]}`
 	request(input, 200)
 	request(input, 409)
 	request(`{"revision":1,"snapshot":[{"type":"link","variant":"simple","from":{"id":1},"to":{"id":2},"relativeControls":true}]}`, 400)
+	request(`{"revision":1,"snapshot":[{"type":"circle","size":10,"id":1},{"type":"link","variant":"simple","color":"#f03a65","title":"Route","titleFontSize":18,"titleOffset":{"x":4,"y":12},"from":{"id":1},"to":{"x":12,"y":4},"relativeControls":true},{"type":"link","variant":"curved","from":{"x":20},"to":{"y":30},"startControl":{"x":0.3},"endControl":{"x":0.3},"relativeControls":true}]}`, 200)
 	if _, err = a.db.Exec("DELETE FROM memberships"); err != nil {
 		t.Fatal(err)
 	}

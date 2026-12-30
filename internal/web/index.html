@@ -3,9 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Just Board</title>
+<meta name="description" content="Draw diagrams with circles, squares, notes and links in Just Board. Drawings stay in this browser.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/assets/icon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/assets/icon-180.png" sizes="180x180">
+<meta name="theme-color" content="#4744cf">
 <link rel="stylesheet" href="/assets/style.css">
 <main aria-label="Just Board">
   <div id="scene"></div>
+  <div id="samplePreview" hidden></div>
   <div id="linkTools" hidden>
     <button id="resetCurve" title="Reset link" aria-label="Reset link">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -21,6 +27,7 @@
   </div>
 </main>
 <nav id="historyTools" aria-label="History">
+  <strong class="brand">Just Board</strong>
   <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" aria-keyshortcuts="Control+Z" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11 9 17M3 11H15a6 6 0 0 1 6 6"/></svg>
   </button>
@@ -77,7 +84,8 @@
     </svg>
     <span>Selection</span><kbd>X</kbd>
   </button>
-  <div class="scale">
+</nav>
+<nav class="scale" aria-label="Zoom">
     <button id="out" title="Zoom out" aria-label="Zoom out">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
     </button>
@@ -91,11 +99,17 @@
     <button id="in" title="Zoom in" aria-label="Zoom in">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
     </button>
-  </div>
 </nav>
 <aside aria-label="Inspector" hidden>
   <header><strong id="figureName"></strong></header>
-  <div id="properties" hidden>
+  <label hidden>Link type
+    <select id="linkType">
+      <option value="" disabled hidden>Mixed</option>
+      <option value="simple">Simple</option>
+      <option value="curved">Curved</option>
+    </select>
+  </label>
+  <div id="properties">
     <div class="textFields">
       <label>Title<input name="title" type="text"></label>
       <label>Font size<input name="titleFontSize" aria-label="Title font size" type="number" min="1" step="any"></label>
@@ -103,6 +117,17 @@
     <div class="textFields" hidden>
       <label>Description<textarea name="description" rows="3"></textarea></label>
       <label>Font size<input name="descriptionFontSize" aria-label="Description font size" type="number" min="1" step="any"></label>
+    </div>
+    <div id="fillControls">
+      <label><span>Fill color</span><input type="color" name="color" title="Choose a custom color"></label>
+      <button id="pickColor" type="button" aria-label="Pick color" title="Pick color" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m14 5 5 5m-8-3 6 6M12 8l-9 9v4h4l9-9m-2-7 3-3a3 3 0 0 1 5 4l-3 3"/>
+        </svg>
+      </button>
+      <button id="randomColor" type="button">Randomize</button>
+      <button id="defaultColor" type="button">Reset</button>
+      <div id="colorPresets" role="group" aria-label="Color presets"></div>
     </div>
     <label hidden>Roundness (%)<input name="roundness" type="number" min="0" max="100" step="any"></label>
     <div class="pair">
@@ -140,15 +165,21 @@
 </menu>
 <menu hidden aria-label="Shape actions">
   <button id="selectAll">Select All <kbd>Ctrl+A</kbd></button>
+  <button id="deselectAll" aria-keyshortcuts="Control+D">Deselect All <kbd>Ctrl+D</kbd></button>
   <button id="goToCursor" aria-keyshortcuts="C">Go to Cursor <kbd>C</kbd></button>
+  <hr>
+  <button id="bringToFront" aria-keyshortcuts="Control+F">Bring to Front <kbd>Ctrl+F</kbd></button>
+  <button id="sendToBack" aria-keyshortcuts="Control+B">Send to Back <kbd>Ctrl+B</kbd></button>
+  <hr>
   <button id="copy">Copy <kbd>Ctrl+C</kbd></button>
   <button id="paste">Paste <kbd>Ctrl+V</kbd></button>
-  <button id="remove">Delete <kbd>Del</kbd></button>
+  <hr>
+  <button id="remove" aria-keyshortcuts="Delete Backspace">Delete <kbd>Del</kbd></button>
 </menu>
 <footer>
   <span id="coordinates"></span>
   <output></output>
-  <a href="/drawings">Drawings</a> · <a href="?share=1">Sharing</a>
+  <div class="navigation"><a href="/drawings">Drawings</a><a href="?share=1">Sharing</a></div>
   <div id="conflict" hidden>
     <button id="reloadLatest">Reload latest</button>
     <button id="saveCopy">Save my changes as a new drawing</button>
