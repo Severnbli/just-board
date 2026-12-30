@@ -46,10 +46,7 @@ button:disabled { opacity: .46; cursor: default }
 }
 .brand::before {
   content: "";
-  width: 15px;
-  height: 15px;
-  border: 3px solid var(--accent);
-  border-radius: 50%;
-  box-shadow: 7px 5px 0 -2px #a6a4ff;
-  margin-right: 4px;
+  width: 25px;
+  height: 25px;
+  background: url("/assets/icon-96.png") center / contain no-repeat;
 }
