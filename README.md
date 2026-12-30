@@ -23,6 +23,7 @@ The shared editor stores drawings in SQLite and sends sign-in codes by email. Yo
 2. Fill in `.env` with these settings.
 
    - Set `PUBLIC_ORIGIN` to your public HTTPS address, such as `https://board.example.org`, without a trailing slash.
+   - Set `REGISTRATION_ENABLED=false` to allow only existing accounts to sign in. The default is `true`. On a fresh instance, register your first account before disabling registration. Apply changes with `docker compose up -d --force-recreate just-board`.
    - With `TURNSTILE_ENABLED=true` (the default), configure Turnstile for that hostname and copy the widget’s site key and secret into `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. Set `TURNSTILE_ENABLED=false` to skip the widget and ignore both keys. Email verification and rate limits stay active.
    - Set `CODE_DIGEST_KEY` to the generated key and keep it across restarts.
    - Enter your provider’s `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD`. Set `SMTP_TLS_MODE` to `starttls` or `implicit` as required by your provider. Use an authorized sender address for `SMTP_FROM`.

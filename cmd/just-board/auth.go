@@ -95,6 +95,22 @@ func readCookie(r *http.Request, name string) string {
 	return c.Value
 }
 
+func (a *app) allowSignIn(w http.ResponseWriter, tx *sql.Tx, email string) bool {
+	if !a.registrationDisabled {
+		return true
+	}
+	var exists bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=?)", email).Scan(&exists); err != nil {
+		w.WriteHeader(503)
+		return false
+	}
+	if !exists {
+		http.Error(w, "New registrations are disabled", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 	email := emailAddress(r.PostForm.Get("email"))
 	challenge := r.PostForm.Get("token")
@@ -117,6 +133,9 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 	defer tx.Rollback()
 	if !limit(tx, "code-ip", ip, 10, 0) || !limit(tx, "code-email", email, 3, 60) {
 		http.Error(w, "Please wait before requesting another code", 429)
+		return
+	}
+	if !a.allowSignIn(w, tx, email) {
 		return
 	}
 	_, err = tx.Exec("INSERT OR REPLACE INTO challenges(id,email,digest,expires) VALUES(?,?,?,?)", id, email, a.digest(id, email, code), time.Now().Unix()+600)
@@ -158,6 +177,9 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 			return
 		}
 		http.Error(w, "Invalid or expired code", 400)
+		return
+	}
+	if !a.allowSignIn(w, tx, email) {
 		return
 	}
 	session := token()

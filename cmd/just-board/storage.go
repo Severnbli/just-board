@@ -14,6 +14,7 @@ import (
 )
 
 type settings struct {
+	registrationDisabled                                    bool
 	origin, siteKey, secret, digestKey                      string
 	smtpHost, smtpPort, tlsMode, username, password, sender string
 }
@@ -29,6 +30,13 @@ func loadSettings() (settings, error) {
 		if strings.TrimSpace(*target) == "" {
 			return c, fmt.Errorf("missing %s", name)
 		}
+	}
+	switch strings.TrimSpace(os.Getenv("REGISTRATION_ENABLED")) {
+	case "", "true":
+	case "false":
+		c.registrationDisabled = true
+	default:
+		return c, fmt.Errorf("REGISTRATION_ENABLED must be true or false")
 	}
 	switch strings.TrimSpace(os.Getenv("TURNSTILE_ENABLED")) {
 	case "", "true":
