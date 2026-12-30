@@ -424,14 +424,15 @@ const figureName = document.querySelector('#figureName')
 const linkType = document.querySelector('#linkType')
 
 linkType.onchange = () => {
-  const [link] = selected
-  if (link?.type !== 'link' || link.variant === linkType.value) return
-  link.variant = linkType.value
-  if (link.variant === 'simple') {
-    delete link.startControl
-    delete link.endControl
-  } else {
-    randomizeLink(shapes, link)
+  for (const link of selected) {
+    if (link.type !== 'link' || link.variant === linkType.value) continue
+    link.variant = linkType.value
+    if (link.variant === 'simple') {
+      delete link.startControl
+      delete link.endControl
+    } else {
+      randomizeLink(shapes, link)
+    }
   }
   render()
   save()
@@ -463,22 +464,21 @@ function renderInspector() {
   inspector.hidden = !selected.length
   if (!selected.length) return
   const figures = selected.filter(shape => shape.type !== 'link')
-  const first = figures[0] || selected[0]
+  const links = selected.filter(shape => shape.type === 'link')
+  const first = figures[0]
   const group = figures.length > 1
-  const link = !figures.length
-  if (link && selected.length > 1) {
-    inspector.hidden = true
-    return
+  properties.hidden = !figures.length
+  linkType.parentElement.hidden = !links.length
+  if (links.length) {
+    const variant = links[0].variant
+    linkType.value = links.every(link => link.variant === variant) ? variant : ''
   }
-  properties.hidden = link
-  linkType.parentElement.hidden = !link
-  if (link) {
-    figureName.textContent = 'Link'
-    linkType.value = first.variant === 'simple' ? 'simple' : 'curved'
+  if (!figures.length) {
+    figureName.textContent = links.length === 1 ? 'Link' : 'Links'
     return
   }
   const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
-  figureName.textContent = type[0].toUpperCase() + type.slice(1)
+  figureName.textContent = links.length ? 'Mixed' : type[0].toUpperCase() + type.slice(1)
   const bounds = selectionBounds()
   document.querySelector('#singleSize').hidden = group
   document.querySelector('#groupSize').hidden = !group
