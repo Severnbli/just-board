@@ -297,11 +297,13 @@ function connect(event) {
     render()
     return
   }
-  nearestBorders(shapes, pendingPoint, point)
-  const first = resolvePoint(shapes, pendingPoint)
+  if (pendingPoint.id === point.id) return
+  const from = { ...pendingPoint }
+  faceEachOther(shapes, from, point, true)
+  const first = resolvePoint(shapes, from)
   const second = resolvePoint(shapes, point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
-  const link = { type: 'link', variant: linkButton.dataset.variant, from: pendingPoint, to: point, relativeControls: true }
+  const link = { type: 'link', variant: linkButton.dataset.variant, from, to: point, relativeControls: true }
   randomizeLink(shapes, link)
   shapes.push(link)
   selected = [link]
