@@ -7,7 +7,7 @@ import (
 )
 
 func edit(csrf, name string, id any, team bool) map[string]any {
-	kind, path := "Board", fmt.Sprintf("/drawings/%s", id)
+	kind, path := "Board", fmt.Sprintf("/boards/%s", id)
 	if team {
 		kind, path = "Team", "/teams"
 	}
@@ -81,17 +81,17 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{define "drawings"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Boards</h1>{{template "notice" .}}
 <p>Storage for boards you own – {{.Used}} of {{.Limit}} MB</p>
 <form method="post">{{template "csrf" .}}<label>Board name<input name="name" required maxlength="100"></label><button>Create board</button></form>
-{{range .List}}<article><a class="drawing" href="/drawings/{{.PublicID}}">{{.Name}}</a><span>{{template "role" .Role}}</span> <a href="/drawings/{{.PublicID}}?share=1" data-share>Sharing</a>
+{{range .List}}<article><a class="drawing" href="/boards/{{.PublicID}}">{{.Name}}</a><span>{{template "role" .Role}}</span> <a href="/boards/{{.PublicID}}?share=1" data-share>Sharing</a>
 {{if eq .Role 3}}{{template "edit" (edit $.CSRF .Name .PublicID false)}}{{end}}</article>{{else}}<p>Create your first board to get started.</p>{{end}}{{template "confirm"}}</section></main></body></html>{{end}}
-{{define "share"}}{{template "start"}}<a href="/drawings">Boards</a> <a href="/drawings/{{.Drawing.PublicID}}">Open board</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>{{template "notice" .}}
+{{define "share"}}{{template "start"}}<a href="/boards">Boards</a> <a href="/boards/{{.Drawing.PublicID}}">Open board</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>{{template "notice" .}}
 <p>{{template "role" .Drawing.Role}}</p>
 {{if eq .Drawing.Role 3}}
-<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<label>Invite by email<input type="email" name="email" required></label>{{template "roles" 1}} <button name="action" value="invite">Invite</button></form>
-{{if .Teams}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<input type="hidden" name="source" value="team"><select name="target" aria-label="Team">{{range .Teams}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select> {{template "roles" 1}} <button name="action" value="set">Add team</button></form>{{end}}
-{{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="invite" value="{{.ID}}">{{.Email}} {{template "resend" .}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
+<form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<label>Invite by email<input type="email" name="email" required></label>{{template "roles" 1}} <button name="action" value="invite">Invite</button></form>
+{{if .Teams}}<form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<input type="hidden" name="source" value="team"><select name="target" aria-label="Team">{{range .Teams}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select> {{template "roles" 1}} <button name="action" value="set">Add team</button></form>{{end}}
+{{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="invite" value="{{.ID}}">{{.Email}} {{template "resend" .}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
 {{end}}
-<h2>Access</h2>{{range .Grants}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="target" value="{{.ID}}">{{.Name}} ({{.Source}}) {{if eq $.Drawing.Role 3}}{{template "roles" .Role}} <button name="action" value="set">Save</button> <button name="action" value="revoke">Revoke</button>{{else}}{{template "role" .Role}}{{end}}</form>{{end}}</section></main></body></html>{{end}}
-{{define "account"}}{{template "start"}}<a href="/drawings">Boards</a>{{template "content"}}<h1>Account</h1>{{template "notice" .}}<p>{{.Email}}</p>
+<h2>Access</h2>{{range .Grants}}<form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="target" value="{{.ID}}">{{.Name}} ({{.Source}}) {{if eq $.Drawing.Role 3}}{{template "roles" .Role}} <button name="action" value="set">Save</button> <button name="action" value="revoke">Revoke</button>{{else}}{{template "role" .Role}}{{end}}</form>{{end}}</section></main></body></html>{{end}}
+{{define "account"}}{{template "start"}}<a href="/boards">Boards</a>{{template "content"}}<h1>Account</h1>{{template "notice" .}}<p>{{.Email}}</p>
 <form method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Nickname<input name="nickname" value="{{.Name}}" maxlength="40" required></label><button>Save</button></form>
 {{if .Name}}
 <h2>Invitations</h2>{{range .Invites}}<p><a href="/invitations/{{.ID}}">{{.Name}}</a></p>{{else}}<p>No pending invitations</p>{{end}}

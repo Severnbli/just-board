@@ -59,7 +59,7 @@ func TestEmbedOrigin(t *testing.T) {
 
 func TestEmbeddedBoardSession(t *testing.T) {
 	a := testApp(t)
-	path := "/drawings/" + strings.Repeat("a", 64)
+	path := "/boards/" + strings.Repeat("a", 64)
 	for _, origin := range []string{"", "*", "https://wiki.example.org"} {
 		a.embedOrigin = origin
 		w := httptest.NewRecorder()

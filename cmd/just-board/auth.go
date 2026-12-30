@@ -219,13 +219,13 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 	w.WriteHeader(204)
 }
 
-var destination = regexp.MustCompile("^/(?:drawings(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account)$")
+var destination = regexp.MustCompile("^/(?:boards(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account)$")
 
 func nextPath(path string) string {
 	if destination.MatchString(path) {
 		return path
 	}
-	return "/drawings"
+	return "/boards"
 }
 
 type user struct {
@@ -256,12 +256,16 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
 	}
 	w.Header().Set("Content-Security-Policy", policy)
+	if path == "/drawings" || strings.HasPrefix(path, "/drawings/") || strings.HasPrefix(path, "/api/drawings/") {
+		http.NotFound(w, r)
+		return
+	}
 	if r.Method == "POST" || r.Method == "PUT" {
 		if r.Header.Get("Origin") != a.origin {
 			w.WriteHeader(403)
 			return
 		}
-		if !strings.HasPrefix(path, "/api/drawings/") {
+		if !strings.HasPrefix(path, "/api/boards/") {
 			if r.Method == "PUT" {
 				w.WriteHeader(405)
 				return
@@ -320,7 +324,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u := a.session(r)
 	if u.id == 0 {
 		if r.Method == "GET" && r.Header.Get("Sec-Fetch-Dest") == "iframe" && a.embedOrigin != "" &&
-			strings.HasPrefix(path, "/drawings/") && nextPath(path) == path && r.URL.Query().Get("share") != "1" {
+			strings.HasPrefix(path, "/boards/") && nextPath(path) == path && r.URL.Query().Get("share") != "1" {
 			a.allowBoardFrame(w)
 			render(w, "embed", path)
 			return
@@ -333,7 +337,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")
-	if strings.HasPrefix(path, "/api/drawings/") {
+	if strings.HasPrefix(path, "/api/boards/") {
 		if u.nickname == "" {
 			w.WriteHeader(403)
 			return
@@ -387,7 +391,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.invitation(w, r, u)
 		return
 	}
-	if path == "/drawings" || strings.HasPrefix(path, "/drawings/") {
+	if path == "/boards" || strings.HasPrefix(path, "/boards/") {
 		a.drawings(w, r, u)
 		return
 	}
@@ -396,7 +400,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "/" {
-		http.Redirect(w, r, "/drawings", 303)
+		http.Redirect(w, r, "/boards", 303)
 		return
 	}
 	if !strings.HasPrefix(path, "/assets/") {
