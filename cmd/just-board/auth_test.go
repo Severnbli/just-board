@@ -111,6 +111,11 @@ func TestNicknameSubmission(t *testing.T) {
 	if result.Code != 303 || result.Header().Get("Location") != "/drawings" || a.session(page).nickname != "Alex" {
 		t.Fatal("nickname submission failed", result.Code)
 	}
+	form.Set("nickname", "Sam")
+	result = post(a, "/account", form, session)
+	if result.Code != 303 || result.Header().Get("Location") != "/account" || a.session(page).nickname != "Sam" {
+		t.Fatal("account edit should stay on the account page")
+	}
 }
 
 func TestChallengeLimits(t *testing.T) {

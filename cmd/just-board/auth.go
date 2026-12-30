@@ -347,7 +347,11 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(503)
 				return
 			}
-			http.Redirect(w, r, nextPath(r.PostForm.Get("next")), 303)
+			target := "/account"
+			if u.nickname == "" {
+				target = nextPath(r.PostForm.Get("next"))
+			}
+			http.Redirect(w, r, target, 303)
 			return
 		}
 		a.account(w, r, u)
