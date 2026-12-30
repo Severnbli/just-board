@@ -418,6 +418,23 @@ function selectionBounds() {
 
 const inspector = document.querySelector('aside')
 const figureName = document.querySelector('#figureName')
+const linkType = document.querySelector('#linkType')
+
+linkType.onchange = () => {
+  const [link] = selected
+  if (link?.type !== 'link' || link.variant === linkType.value) return
+  link.variant = linkType.value
+  if (link.variant === 'simple') {
+    delete link.startControl
+    delete link.endControl
+  } else {
+    randomizeLink(shapes, link)
+  }
+  render()
+  save()
+}
+
+linkType.onkeydown = event => event.stopPropagation()
 
 const properties = document.querySelector('#properties')
 const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
@@ -446,8 +463,10 @@ function renderInspector() {
   const group = selected.length > 1
   const link = first.type === 'link'
   properties.hidden = link
+  linkType.parentElement.hidden = !link
   if (link) {
     figureName.textContent = 'Link'
+    linkType.value = first.variant === 'simple' ? 'simple' : 'curved'
     return
   }
   const figures = selected.filter(shape => shape.type !== 'link')

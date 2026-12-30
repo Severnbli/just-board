@@ -66,6 +66,8 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 
 ## Links
 
+Select a link and change Type in the inspector to switch between Simple and Curved. The endpoints stay in place. Switching to Curved generates a new bend.
+
 Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their nearest borders. Simple stays straight. Curved starts with a random bend. In Move, drag either link to slide both endpoints along their borders. Curved links randomize once per drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Select the link and drag either white endpoint with a blue border along a border or onto another figure. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. As a figure moves, attached endpoints continuously follow the direction between the figure centers. Curved links keep their bend throughout the movement. Select a link and click the reset arrow for Simple or the die for Curved to reconnect the nearest borders. The die also randomizes the bend. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link.
 
 ## View and focus
