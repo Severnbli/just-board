@@ -160,7 +160,20 @@
     stroke-width: 3;
   }
   .connector path { pointer-events: stroke; cursor: move }
-  .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
+  .connector.selected { outline: none }
+  .connector .linkOutline { stroke: #3658e4; stroke-width: 7; opacity: .4 }
+  .linkTitle {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: white;
+    color: #233344;
+    cursor: move;
+    max-width: 300px;
+    overflow-wrap: anywhere;
+  }
+  .linkTitle.selected { outline-offset: 1px }
   main.linking, main.linking .shape, main.linking .connector path { cursor: crosshair }
   #linkTools {
     display: none;

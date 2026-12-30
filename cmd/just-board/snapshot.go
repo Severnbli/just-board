@@ -19,7 +19,7 @@ type shape struct {
 	Type, Variant, Title, Description, Color                  string
 	ID                                                        int
 	X, Y, Size, Roundness, TitleFontSize, DescriptionFontSize float64
-	From, To, StartControl, EndControl                        *point
+	From, To, StartControl, EndControl, TitleOffset           *point
 	RelativeControls, Manual                                  bool
 }
 
@@ -49,8 +49,11 @@ func validSnapshot(shapes []shape) bool {
 	}
 	ids := map[int]bool{}
 	for _, s := range shapes {
+		if !validColor(s.Color) || len(s.Title) > 4096 || !bounded(s.TitleFontSize) || s.TitleFontSize < 0 {
+			return false
+		}
 		if s.Type == "link" {
-			if s.Color != "" {
+			if s.TitleOffset != nil && !bounded(s.TitleOffset.X, s.TitleOffset.Y) {
 				return false
 			}
 			continue
@@ -58,10 +61,7 @@ func validSnapshot(shapes []shape) bool {
 		if s.Type != "circle" && s.Type != "square" || s.Variant != "" && (s.Type != "square" || s.Variant != "note") {
 			return false
 		}
-		if !validColor(s.Color) {
-			return false
-		}
-		if !bounded(s.X, s.Y, s.Size, s.TitleFontSize, s.DescriptionFontSize) || s.Size <= 0 || s.Roundness < 0 || s.Roundness > 100 || s.TitleFontSize < 0 || s.DescriptionFontSize < 0 || len(s.Title) > 4096 || len(s.Description) > 65536 {
+		if !bounded(s.X, s.Y, s.Size, s.DescriptionFontSize) || s.Size <= 0 || s.Roundness < 0 || s.Roundness > 100 || s.DescriptionFontSize < 0 || len(s.Description) > 65536 {
 			return false
 		}
 		if s.ID < 0 || s.ID > 1e9 || ids[s.ID] {

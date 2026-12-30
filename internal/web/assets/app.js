@@ -312,6 +312,53 @@ function connect(event) {
   save()
 }
 
+function linkMidpoint(link) {
+  const from = resolvePoint(shapes, link.from)
+  const to = resolvePoint(shapes, link.to)
+  if (link.variant === 'simple') return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  const [a, b] = controls(link, from, to)
+  // The cubic Bézier midpoint has weights 1, 3, 3, 1.
+  return {
+    x: (from.x + 3 * a.x + 3 * b.x + to.x) / 8,
+    y: (from.y + 3 * a.y + 3 * b.y + to.y) / 8
+  }
+}
+
+function titlePosition(link) {
+  const center = linkMidpoint(link)
+  const offset = link.titleOffset || { x: 0, y: fontSize(link) + 4 }
+  return { x: center.x + offset.x, y: center.y + offset.y }
+}
+
+function renderLinkTitle(link) {
+  const label = document.createElement('div')
+  label.className = 'linkTitle'
+  label.classList.toggle('selected', selected.includes(link))
+  label.textContent = link.title
+  label.style.fontSize = fontSize(link) + 'px'
+  const point = titlePosition(link)
+  position(label, point.x, point.y)
+  label.oncontextmenu = event => openMenu(event, link)
+  label.onpointerdown = event => {
+    if (event.button !== 0 || event.ctrlKey || viewer || document.querySelector('#move').ariaPressed !== 'true') {
+      start(event, link, false)
+      return
+    }
+    event.stopPropagation()
+    event.preventDefault()
+    if (drag) return
+    selected = [link]
+    const center = linkMidpoint(link)
+    drag = {
+      id: event.pointerId, link, key: 'titleOffset', x: event.clientX, y: event.clientY,
+      offset: { x: point.x - center.x, y: point.y - center.y }
+    }
+    board.setPointerCapture(event.pointerId)
+    render()
+  }
+  scene.append(label)
+}
+
 function renderLinks() {
   for (const link of shapes) {
     if (link.type !== 'link') continue
@@ -335,10 +382,17 @@ function renderLinks() {
     const hit = path.cloneNode()
     hit.setAttribute('stroke', 'transparent')
     hit.setAttribute('stroke-width', 14 / view.scale)
+    if (selected.includes(link)) {
+      const outline = path.cloneNode()
+      outline.classList.add('linkOutline')
+      line.append(outline)
+    }
+    path.setAttribute('stroke', itemColor(link))
     line.append(hit, path)
     line.onpointerdown = event => start(event, link, false)
     line.oncontextmenu = event => openMenu(event, link)
     scene.append(line)
+    if (link.title) renderLinkTitle(link)
   }
 }
 
@@ -348,20 +402,10 @@ function positionLinkTools() {
   linkTools.hidden = selected.length !== 1 || link.type !== 'link'
   if (linkTools.hidden) return
 
-  const from = resolvePoint(shapes, link.from)
-  const to = resolvePoint(shapes, link.to)
   resetCurve.hidden = (!link.from.id && !link.to.id) || link.variant !== 'simple'
   randomCurve.hidden = link.variant === 'simple'
-  if (link.variant === 'simple') {
-    position(linkTools, view.x + (from.x + to.x) * view.scale / 2,
-      view.y + (from.y + to.y) * view.scale / 2)
-    return
-  }
-  const [a, b] = controls(link, from, to)
-  // The cubic Bézier midpoint has weights 1, 3, 3, 1.
-  const x = (from.x + 3 * a.x + 3 * b.x + to.x) / 8
-  const y = (from.y + 3 * a.y + 3 * b.y + to.y) / 8
-  position(linkTools, view.x + x * view.scale, view.y + y * view.scale)
+  const center = linkMidpoint(link)
+  position(linkTools, view.x + center.x * view.scale, view.y + center.y * view.scale)
 }
 
 function movedLinks(ids) {
@@ -442,13 +486,14 @@ const inputs = Object.fromEntries([...properties.querySelectorAll('input, textar
 const fillControls = document.querySelector('#fillControls')
 const defaultColor = document.querySelector('#defaultColor')
 
-function fillColor(shape) {
+function itemColor(shape) {
   if (/^#[0-9a-f]{6}$/i.test(shape.color)) return shape.color.toLowerCase()
+  if (shape.type === 'link') return '#51667f'
   return shape.type === 'circle' ? '#c9e6ff' : '#ffe2ac'
 }
 
 function setColors(colorFor) {
-  if (fillControls.hidden || !selected.length) return
+  if (!selected.length) return
   for (const shape of selected) {
     const color = colorFor()
     if (color) shape.color = color
@@ -464,7 +509,7 @@ document.querySelector('#randomColor').onclick = () => {
 defaultColor.onclick = () => setColors(() => null)
 
 function fontSize(shape, field = 'title') {
-  return shape[field + 'FontSize'] ?? shape.fontSize ?? Math.min(16, shape.size / 6)
+  return shape[field + 'FontSize'] ?? shape.fontSize ?? (shape.type === 'link' ? 16 : Math.min(16, shape.size / 6))
 }
 
 function commitInspector() {
@@ -514,19 +559,22 @@ function renderInspector() {
   showInput(inputs.y, -(bounds.top + (centered ? bounds.height / 2 : 0)))
   document.querySelector('#singleSize').hidden = group || !!links.length
   document.querySelector('#groupSize').hidden = !group || !!links.length
-  inputs.title.closest('.textFields').hidden = !!links.length
-  fillControls.hidden = !!links.length
+  const color = itemColor(selected[0])
+  inputs.color.value = color
+  const label = links.length ? 'Color' : 'Fill color'
+  fillControls.querySelector('span').textContent = selected.every(item => itemColor(item) === color) ?
+    label : label + ' (Mixed)'
+  defaultColor.disabled = !selected.some(item => item.color)
+  const title = selected[0].title || ''
+  showInput(inputs.title, selected.every(item => (item.title || '') === title) ? title : undefined)
+  const font = fontSize(selected[0])
+  showInput(inputs.titleFontSize, selected.every(item => fontSize(item) === font) ? font : undefined)
   if (links.length) {
     inputs.description.closest('.textFields').hidden = true
     inputs.roundness.parentElement.hidden = true
     figureName.textContent = figures.length ? 'Mixed' : links.length === 1 ? 'Link' : 'Links'
     return
   }
-  const color = fillColor(first)
-  inputs.color.value = color
-  fillControls.querySelector('span').textContent = figures.every(shape => fillColor(shape) === color) ?
-    'Fill color' : 'Fill color (Mixed)'
-  defaultColor.disabled = !figures.some(shape => shape.color)
   const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   showInput(inputs.size, first.size)
@@ -534,15 +582,12 @@ function renderInspector() {
   inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
   showInput(inputs.width, bounds.width)
   showInput(inputs.height, bounds.height)
-  const title = first.title || ''
-  showInput(inputs.title, figures.every(shape => (shape.title || '') === title) ? title : undefined)
   inputs.description.closest('.textFields').hidden = !figures.every(shape => shape.variant === 'note')
   const description = first.description || ''
   showInput(inputs.description, figures.every(shape => (shape.description || '') === description) ? description : undefined)
-  for (const field of ['title', 'description']) {
-    const font = fontSize(first, field)
-    showInput(inputs[field + 'FontSize'], figures.every(shape => fontSize(shape, field) === font) ? font : undefined)
-  }
+  const descriptionFont = fontSize(first, 'description')
+  showInput(inputs.descriptionFontSize, figures.every(shape => fontSize(shape, 'description') === descriptionFont) ?
+    descriptionFont : undefined)
   inputs.roundness.parentElement.hidden = type !== 'square'
   const roundness = first.roundness ?? 0
   showInput(inputs.roundness, figures.every(shape => (shape.roundness ?? 0) === roundness) ? roundness : undefined)
@@ -568,12 +613,12 @@ function applyProperty(input) {
   const value = input.valueAsNumber
   const figures = selected.filter(shape => shape.type !== 'link')
   if (name === 'color' || name === 'title' || name === 'description') {
-    for (const shape of figures) shape[name] = input.value.trim()
+    for (const shape of selected) shape[name] = input.value.trim()
   } else if (!Number.isFinite(value) || !input.validity.valid) {
     renderInspector()
     return
   } else if (name.endsWith('FontSize') || name === 'roundness') {
-    for (const shape of figures) shape[name] = value
+    for (const shape of selected) shape[name] = value
   } else {
     if (name === 'x' || name === 'y') {
       const bounds = positionBounds()
@@ -608,7 +653,7 @@ properties.onpointerdown = event => {
   const extent = input === inputs.height ? bounds.height :
     input === inputs.width || input === inputs.size ? bounds.width : null
   const field = input === inputs.descriptionFontSize ? 'description' : 'title'
-  const first = selected.find(shape => shape.type !== 'link')
+  const first = selected[0]
   const initial = input === inputs.roundness ? first.roundness ?? 0 : first && fontSize(first, field)
   const movement = ['x', 'y'].includes(input.name) ? movingItems() : null
   adjustment = {
@@ -903,11 +948,13 @@ function editText(event) {
   input.id = 'titleInput'
   input.setAttribute('aria-label', 'Shape ' + field)
   input.value = shape[field] || ''
-  input.style.width = Math.max(100 / view.scale, shape.size * 0.85) + 'px'
+  input.style.width = Math.max(100 / view.scale, shape.type === 'link' ? 180 : shape.size * 0.85) + 'px'
   input.style.fontSize = fontSize(shape, field) + 'px'
   const center = note ? (description ? 0.65 : 0.15) : 0.5
   if (description) input.style.height = Math.max(50 / view.scale, shape.size * 0.6) + 'px'
-  position(input, shape.x + shape.size / 2, shape.y + shape.size * center)
+  const point = shape.type === 'link' ? titlePosition(shape) :
+    { x: shape.x + shape.size / 2, y: shape.y + shape.size * center }
+  position(input, point.x, point.y)
   input.onpointerdown = event => event.stopPropagation()
   input.oncontextmenu = event => event.stopPropagation()
   input.onkeydown = event => {
@@ -1102,6 +1149,13 @@ board.onpointermove = event => {
   const dy = event.clientY - drag.y
   if (drag.link) {
     if (dx || dy) {
+      if (drag.key === 'titleOffset') {
+        if (!drag.moved && Math.hypot(dx, dy) <= 4) return
+        drag.moved = true
+        drag.link.titleOffset = { x: drag.offset.x + dx / view.scale, y: drag.offset.y + dy / view.scale }
+        render()
+        return
+      }
       if (drag.key.endsWith('Control')) {
         const start = drag.key === 'startControl'
         const anchor = resolvePoint(shapes, drag.link[start ? 'from' : 'to'])
@@ -1184,6 +1238,14 @@ board.onpointerup = event => {
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
   if (drag.link) {
     board.onpointermove(event)
+    if (drag.key === 'titleOffset' && !drag.moved) {
+      if (lastClick?.shape === drag.link && event.timeStamp - lastClick.time < 500) {
+        lastClick = null
+        editText(event)
+      } else {
+        lastClick = { shape: drag.link, time: event.timeStamp }
+      }
+    } else lastClick = null
     return
   }
   if (drag.selecting || (drag.initialShape?.type === 'link' && !drag.hold)) board.onpointermove(event)
