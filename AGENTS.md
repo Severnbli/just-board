@@ -70,9 +70,9 @@ Z and X fit the rendered bounds of shapes and link paths with a 10% margin on ea
 
 ## Menu, clipboard and history
 
-Use Ctrl+C to copy a selection, Ctrl+V to paste, and Ctrl+D or Delete to remove it. On macOS, use Command for these shortcuts. The clipboard lasts until you reload the board. Right-click the board to see available actions. Use the top-left bar for Undo and Redo or press Ctrl+Z and Ctrl+Shift+Z. Reloading clears history.
+Use Ctrl+C to copy a selection, Ctrl+V to paste, and Delete to remove selected items. On macOS, use Command for Ctrl shortcuts. The clipboard lasts until you reload the board. Right-click the board to see available actions. Use the top-left bar for Undo and Redo or press Ctrl+Z and Ctrl+Shift+Z. Reloading clears history.
 
-Select All or Ctrl+A selects every figure and switches to Move.
+Select All or Ctrl+A selects every figure and switches to Move. Deselect All or Ctrl+D clears the selection and keeps all items on the board.
 
 - Right-click a figure and choose Bring to Front (Ctrl+F) or Send to Back (Ctrl+B). The shortcuts also work with the menu closed. Selected figures move together and keep their relative order. Links always appear below every figure.
 - Right-click a selected item to keep the selection, another item to select it alone, or empty space to clear the selection.

@@ -22,6 +22,7 @@ const copy = document.querySelector('#copy')
 const undo = document.querySelector('#undo')
 const redo = document.querySelector('#redo')
 const selectAll = document.querySelector('#selectAll')
+const deselectAll = document.querySelector('#deselectAll')
 const goToCursor = document.querySelector('#goToCursor')
 const bringToFront = document.querySelector('#bringToFront')
 const sendToBack = document.querySelector('#sendToBack')
@@ -99,6 +100,12 @@ function restoreRevision(direction) {
 
 undo.onclick = () => restoreRevision(-1)
 redo.onclick = () => restoreRevision(1)
+deselectAll.onclick = () => {
+  menu.hidden = true
+  selected = []
+  render()
+}
+
 selectAll.onclick = () => {
   menu.hidden = true
   selected = shapes.filter(shape => shape.type !== 'link')
@@ -619,7 +626,7 @@ function render() {
   selectAll.disabled = !shapes.length
   copy.disabled = !selected.some(item => item.type !== 'link')
   bringToFront.disabled = sendToBack.disabled = copy.disabled
-  remove.disabled = !selected.length
+  deselectAll.disabled = remove.disabled = !selected.length
   renderInspector()
   scene.replaceChildren()
   // Draw all links below the figures, regardless of their position in the snapshot.
@@ -1102,6 +1109,7 @@ document.onkeydown = event => {
     action.click()
   }
   else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyA') selectAll.click()
+  else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyD') deselectAll.click()
   else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyF' && !bringToFront.disabled) bringToFront.click()
   else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyB' && !sendToBack.disabled) sendToBack.click()
   else if (!shortcut && !event.altKey && !event.shiftKey && ['KeyZ', 'KeyX', 'KeyC'].includes(code)) {
@@ -1127,8 +1135,7 @@ document.onkeydown = event => {
       activateMode('move')
     }
   }
-  else if (selected.length && (key === 'Delete' || key === 'Backspace' ||
-    (shortcut && !event.altKey && !event.shiftKey && code === 'KeyD'))) remove.click()
+  else if (selected.length && (key === 'Delete' || key === 'Backspace')) remove.click()
   else if (shortcut && code === 'KeyC' && selected.length) copy.click()
   else if (shortcut && code === 'KeyV' && clipboard) {
     menu.hidden = true
