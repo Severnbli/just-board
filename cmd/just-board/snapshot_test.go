@@ -98,6 +98,10 @@ func TestOwnerStorageQuota(t *testing.T) {
 	request("PUT", `{"revision":1,"snapshot":`+strings.Replace(figure, "é", "éx", 1)+`}`, 507)
 	request("POST", `{"snapshot":`+figure+`}`, 200)
 	request("POST", `{"snapshot":`+figure+`}`, 507)
+	a.storageLimit = defaultStorageLimit
+	a.maxStorage = int64(2*len(figure) + 2)
+	request("POST", `{"snapshot":[]}`, 507)
+	request("PUT", `{"revision":1,"snapshot":`+strings.Replace(figure, "é", "éx", 1)+`}`, 507)
 	a.storageLimit = 1
 	request("PUT", `{"revision":1,"snapshot":[]}`, 200)
 }

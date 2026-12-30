@@ -38,6 +38,33 @@ func storageUsed(db interface{ QueryRow(string, ...any) *sql.Row }, owner int) (
 	return used, err
 }
 
+func (a *app) allowGrowth(w http.ResponseWriter, tx *sql.Tx, owner, growth int) bool {
+	if growth <= 0 {
+		return true
+	}
+	used, err := storageUsed(tx, owner)
+	if err != nil {
+		w.WriteHeader(500)
+		return false
+	}
+	if used > a.storageLimit-int64(growth) {
+		http.Error(w, "Account storage limit reached.", http.StatusInsufficientStorage)
+		return false
+	}
+	if a.maxStorage > 0 {
+		err := tx.QueryRow("SELECT coalesce(sum(length(CAST(snapshot AS BLOB))),0) FROM drawings").Scan(&used)
+		if err != nil {
+			w.WriteHeader(500)
+			return false
+		}
+		if used > a.maxStorage-int64(growth) {
+			http.Error(w, "Server storage limit reached.", http.StatusInsufficientStorage)
+			return false
+		}
+	}
+	return true
+}
+
 func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 	path := strings.TrimPrefix(r.URL.Path, "/drawings")
 	if path == "" {
@@ -53,13 +80,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 				return
 			}
 			defer tx.Rollback()
-			used, err := storageUsed(tx, u.id)
-			if err != nil {
-				w.WriteHeader(500)
-				return
-			}
-			if used > a.storageLimit-int64(len("[]")) {
-				http.Error(w, "Account storage limit reached. Reduce the size of your boards before creating another.", http.StatusInsufficientStorage)
+			if !a.allowGrowth(w, tx, u.id, len("[]")) {
 				return
 			}
 			publicID := newDrawingID()
@@ -129,6 +150,10 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if r.URL.Query().Get("share") != "1" {
+		if a.embedOrigin != "" {
+			policy := w.Header().Get("Content-Security-Policy")
+			w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
+		}
 		r.URL.Path = "/"
 		http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 		return

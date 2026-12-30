@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func TestTurnstileSettings(t *testing.T) {
+func setTestSettings(t *testing.T) {
 	for name, value := range map[string]string{
 		"PUBLIC_ORIGIN": "https://example.org", "CODE_DIGEST_KEY": "test",
 		"SMTP_HOST": "smtp.example.org", "SMTP_PORT": "465", "SMTP_TLS_MODE": "implicit",
@@ -20,6 +20,10 @@ func TestTurnstileSettings(t *testing.T) {
 	} {
 		t.Setenv(name, value)
 	}
+}
+
+func TestTurnstileSettings(t *testing.T) {
+	setTestSettings(t)
 	for _, missing := range []string{"TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"} {
 		t.Run(missing, func(t *testing.T) {
 			t.Setenv(missing, "")
@@ -33,6 +37,21 @@ func TestTurnstileSettings(t *testing.T) {
 	t.Setenv("TURNSTILE_SECRET", "")
 	if _, err := loadSettings(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestEmbedOrigin(t *testing.T) {
+	setTestSettings(t)
+	for _, origin := range []string{"http://wiki.example.org", "https://wiki.example.org/", "https://*.example.org", "https://wiki.example.org;"} {
+		t.Setenv("EMBED_ORIGIN", origin)
+		if _, err := loadSettings(); err == nil {
+			t.Fatalf("accepted %q", origin)
+		}
+	}
+	t.Setenv("EMBED_ORIGIN", "https://wiki.example.org:8443")
+	c, err := loadSettings()
+	if err != nil || c.embedOrigin != "https://wiki.example.org:8443" {
+		t.Fatal("expected a valid embed origin")
 	}
 }
 

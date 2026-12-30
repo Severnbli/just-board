@@ -167,16 +167,8 @@ func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
 		}
 		growth -= len(snapshot)
 	}
-	if growth > 0 {
-		used, err := storageUsed(tx, owner)
-		if err != nil {
-			w.WriteHeader(500)
-			return
-		}
-		if used > a.storageLimit-int64(growth) {
-			w.WriteHeader(http.StatusInsufficientStorage)
-			return
-		}
+	if !a.allowGrowth(w, tx, owner, growth) {
+		return
 	}
 	if copying {
 		copyID := newDrawingID()

@@ -16,6 +16,7 @@ import (
 
 const defaultStorageLimit = 10_000_000
 
+var embedHost = regexp.MustCompile(`^[a-zA-Z0-9.-]+$`)
 var storageSize = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)$`)
 
 func parseStorageLimit(value string) (int64, error) {
@@ -35,7 +36,7 @@ func parseStorageLimit(value string) (int64, error) {
 			return size.Num().Int64(), nil
 		}
 	}
-	return 0, fmt.Errorf("USER_STORAGE_LIMIT must specify a positive whole number of bytes, such as 10MB or 0.5GB")
+	return 0, fmt.Errorf("Storage limit must specify a positive whole number of bytes, such as 10MB or 0.5GB")
 }
 
 type mailLimits struct {
@@ -46,9 +47,9 @@ var defaultMailLimits = mailLimits{total: 100, senderLimit: 20, recipient: 5, de
 
 type settings struct {
 	mailLimits
-	storageLimit                                            int64
+	storageLimit, maxStorage                                int64
 	registrationDisabled                                    bool
-	origin, siteKey, secret, digestKey                      string
+	origin, embedOrigin, siteKey, secret, digestKey         string
 	smtpHost, smtpPort, tlsMode, username, password, sender string
 }
 
@@ -86,7 +87,13 @@ func loadSettings() (settings, error) {
 	var err error
 	c.storageLimit, err = parseStorageLimit(os.Getenv("USER_STORAGE_LIMIT"))
 	if err != nil {
-		return c, err
+		return c, fmt.Errorf("USER_STORAGE_LIMIT: %w", err)
+	}
+	if value := strings.TrimSpace(os.Getenv("MAX_STORAGE")); value != "" {
+		c.maxStorage, err = parseStorageLimit(value)
+		if err != nil {
+			return c, fmt.Errorf("MAX_STORAGE: %w", err)
+		}
 	}
 	switch strings.TrimSpace(os.Getenv("TURNSTILE_ENABLED")) {
 	case "", "true":
@@ -102,6 +109,20 @@ func loadSettings() (settings, error) {
 	u, err := url.Parse(c.origin)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || c.origin != "https://"+u.Host {
 		return c, fmt.Errorf("invalid PUBLIC_ORIGIN")
+	}
+	c.embedOrigin = strings.TrimSpace(os.Getenv("EMBED_ORIGIN"))
+	if c.embedOrigin != "" {
+		u, err := url.Parse(c.embedOrigin)
+		if err != nil || c.embedOrigin != "https://"+u.Host || strings.HasSuffix(u.Host, ":") ||
+			!embedHost.MatchString(u.Hostname()) {
+			return c, fmt.Errorf("invalid EMBED_ORIGIN")
+		}
+		if u.Port() != "" {
+			port, err := strconv.Atoi(u.Port())
+			if err != nil || port < 1 || port > 65535 {
+				return c, fmt.Errorf("invalid EMBED_ORIGIN port")
+			}
+		}
 	}
 	port, err := strconv.Atoi(c.smtpPort)
 	if err != nil || port < 1 || port > 65535 {
