@@ -22,7 +22,10 @@ const copy = document.querySelector('#copy')
 const undo = document.querySelector('#undo')
 const redo = document.querySelector('#redo')
 const selectAll = document.querySelector('#selectAll')
+const deselectAll = document.querySelector('#deselectAll')
 const goToCursor = document.querySelector('#goToCursor')
+const bringToFront = document.querySelector('#bringToFront')
+const sendToBack = document.querySelector('#sendToBack')
 const focusAll = document.querySelector('#focusAll')
 const focusSelection = document.querySelector('#focusSelection')
 const paste = document.querySelector('#paste')
@@ -97,6 +100,12 @@ function restoreRevision(direction) {
 
 undo.onclick = () => restoreRevision(-1)
 redo.onclick = () => restoreRevision(1)
+deselectAll.onclick = () => {
+  menu.hidden = true
+  selected = []
+  render()
+}
+
 selectAll.onclick = () => {
   menu.hidden = true
   selected = shapes.filter(shape => shape.type !== 'link')
@@ -656,10 +665,13 @@ properties.onkeydown = event => {
 function render() {
   focusAll.disabled = !shapes.length
   focusSelection.disabled = !selected.length
+  selectAll.disabled = !shapes.length
   copy.disabled = !selected.some(item => item.type !== 'link')
-  remove.disabled = !selected.length
+  bringToFront.disabled = sendToBack.disabled = copy.disabled
+  deselectAll.disabled = remove.disabled = !selected.length
   renderInspector()
   scene.replaceChildren()
+  // Draw all links below the figures, regardless of their position in the snapshot.
   renderLinks()
   const linkedIds = new Set()
   for (const link of selected) {
@@ -850,23 +862,44 @@ function editText(event) {
   input.select()
 }
 
+function moveLayers(toFront) {
+  menu.hidden = true
+  const selection = new Set(selected)
+  const figures = shapes.filter(shape => shape.type !== 'link')
+  const moving = figures.filter(shape => selection.has(shape))
+  const remaining = figures.filter(shape => !selection.has(shape))
+  const ordered = toFront ? remaining.concat(moving) : moving.concat(remaining)
+  if (ordered.every((shape, index) => shape === figures[index])) return
+  const links = shapes.filter(shape => shape.type === 'link')
+  shapes = ordered.concat(links)
+  render()
+  save()
+}
+
+bringToFront.onclick = () => moveLayers(true)
+sendToBack.onclick = () => moveLayers(false)
+
 copy.onclick = () => {
-  const figures = selected.filter(shape => shape.type !== 'link')
+  const selection = new Set(selected)
+  const figures = shapes.filter(shape => shape.type !== 'link' && selection.has(shape))
   if (!figures.length) return
   const ids = new Set(figures.map(shape => shape.id))
   const links = shapes.filter(shape => shape.type === 'link' && ids.has(shape.from.id) && ids.has(shape.to.id))
-  clipboard = [...figures, ...links].map(shape => ({ ...shape }))
+  clipboard = {
+    anchor: figures.indexOf(selected[0]),
+    items: [...figures, ...links].map(shape => ({ ...shape }))
+  }
   paste.disabled = false
   menu.hidden = true
 }
 paste.onclick = () => {
-  const first = clipboard[0]
+  const first = clipboard.items[clipboard.anchor]
   const dx = menu.hidden ? 24 / view.scale :
     (menuPoint.x - view.x) / view.scale - first.size / 2 - first.x
   const dy = menu.hidden ? 24 / view.scale :
     (menuPoint.y - view.y) / view.scale - first.size / 2 - first.y
   const ids = new Map()
-  const pasted = clipboard.map(shape => {
+  const pasted = clipboard.items.map(shape => {
     if (shape.type === 'link') {
       return {
         ...shape,
@@ -880,6 +913,7 @@ paste.onclick = () => {
   })
   shapes.push(...pasted)
   selected = pasted.filter(shape => shape.type !== 'link')
+  selected.unshift(...selected.splice(clipboard.anchor, 1))
   copy.click()
   render()
   save()
@@ -1124,6 +1158,9 @@ document.onkeydown = event => {
     action.click()
   }
   else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyA') selectAll.click()
+  else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyD') deselectAll.click()
+  else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyF' && !bringToFront.disabled) bringToFront.click()
+  else if (shortcut && !event.altKey && !event.shiftKey && code === 'KeyB' && !sendToBack.disabled) sendToBack.click()
   else if (!shortcut && !event.altKey && !event.shiftKey && ['KeyZ', 'KeyX', 'KeyC'].includes(code)) {
     if (event.repeat) return
     if (code === 'KeyZ') focusAll.click()

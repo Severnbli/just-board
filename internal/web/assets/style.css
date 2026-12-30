@@ -97,6 +97,8 @@
     background: linear-gradient(currentColor, currentColor) 0 30% / 100% 2px no-repeat;
   }
   menu button { width: 100%; justify-content: space-between }
+  menu button:disabled, menu hr:not(:has(+ button:enabled, + #copy + #paste:enabled)) { display: none }
+  menu hr { margin: 4px 8px; border: 0; border-top: 1px solid #dfe4ea }
   kbd { font-size: 11px; color: #64748b }
   .shape {
     position: absolute;
