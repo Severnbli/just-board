@@ -12,6 +12,7 @@ var pages = template.Must(template.New("pages").Parse(`
 <link rel="apple-touch-icon" href="/assets/icon-180.png" sizes="180x180">
 <meta name="theme-color" content="#4744cf">
 {{if .}}
+<meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{{.}}/login">
 <meta name="description" content="Draw diagrams with circles, squares, notes and links in Just Board. Sign in to save and share drawings with your team.">
 <meta property="og:type" content="website">
@@ -28,6 +29,7 @@ var pages = template.Must(template.New("pages").Parse(`
 <link rel="stylesheet" href="/assets/pages.css"><body><main><header><strong class="brand">Just Board</strong>{{end}}
 {{define "content"}}</header><section>{{end}}
 {{define "login"}}{{template "start" .origin}}{{template "content"}}<h1>Sign in</h1>
+<p>Draw diagrams with circles, squares, notes and links. Sign in to save and share drawings with your team.</p>
 <form id="request" method="post" action="/auth/code"><label>Email<input type="email" name="email" required autocomplete="email"></label>
 {{if .siteKey}}<div id="challenge" data-key="{{.siteKey}}"></div>{{end}}<button{{if .siteKey}} disabled{{end}}>Send code</button></form>
 <form id="verify" method="post" action="/auth/verify" hidden><label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label><button>Sign in</button></form>
