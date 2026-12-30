@@ -26,7 +26,7 @@ func TestDrawingAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := func(body string, expected int) {
-		r := httptest.NewRequest("PUT", "/api/drawings/"+publicID, strings.NewReader(body))
+		r := httptest.NewRequest("PUT", "/api/boards/"+publicID, strings.NewReader(body))
 		r.Header.Set("Origin", a.origin)
 		r.Header.Set("Cookie", "__Host-session=test")
 		r.Header.Set("X-CSRF-Token", a.session(r).csrf)
@@ -84,7 +84,7 @@ func TestOwnerStorageQuota(t *testing.T) {
 	}
 	request := func(method, body string, expected int) {
 		t.Helper()
-		r := httptest.NewRequest(method, "/api/drawings/"+publicID, strings.NewReader(body))
+		r := httptest.NewRequest(method, "/api/boards/"+publicID, strings.NewReader(body))
 		r.Header.Set("Origin", a.origin)
 		r.Header.Set("Cookie", "__Host-session=test")
 		r.Header.Set("X-CSRF-Token", a.session(r).csrf)

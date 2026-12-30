@@ -95,7 +95,7 @@ func validSnapshot(shapes []shape) bool {
 }
 
 func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
-	publicID := strings.TrimPrefix(r.URL.Path, "/api/drawings/")
+	publicID := strings.TrimPrefix(r.URL.Path, "/api/boards/")
 	if len(publicID) != 64 {
 		w.WriteHeader(404)
 		return

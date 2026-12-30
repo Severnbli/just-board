@@ -278,7 +278,7 @@ func (a *app) invitation(w http.ResponseWriter, r *http.Request, u user) {
 		_, err = tx.Exec("INSERT OR IGNORE INTO memberships VALUES(?,?)", team, u.id)
 	} else {
 		_, err = tx.Exec("INSERT INTO grants(drawing,account,role) VALUES(?,?,?) ON CONFLICT(drawing,account) DO UPDATE SET role=excluded.role", drawing, u.id, role)
-		next = "/drawings/" + publicID
+		next = "/boards/" + publicID
 	}
 	if err == nil {
 		_, err = tx.Exec("DELETE FROM invitations WHERE id=?", id)
