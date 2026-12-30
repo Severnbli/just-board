@@ -1,3 +1,4 @@
+document.title = 'Just Board | Local'
 export const key = 'just-board:local'
 export const drawing = { role: 2, snapshot: [] }
 

@@ -22,7 +22,7 @@ func testAppAt(t *testing.T, path string) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return &app{db: db, settings: settings{siteKey: "test-site", origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
+	return &app{db: db, settings: settings{storageLimit: defaultStorageLimit, siteKey: "test-site", origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
 }
 
 func post(a *app, path string, data url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
