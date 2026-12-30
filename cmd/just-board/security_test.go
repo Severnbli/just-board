@@ -111,3 +111,56 @@ func TestInvitationAcceptance(t *testing.T) {
 		t.Fatal("missing membership", err)
 	}
 }
+
+func TestInvitationResend(t *testing.T) {
+	a := testApp(t)
+	a.total = 2
+	now := time.Now().Unix()
+	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner'),('guest@example.org','Guest');
+		INSERT INTO teams(name,creator) VALUES('Team',1),('Other',1);
+		INSERT INTO memberships VALUES(1,1),(2,1);
+		INSERT INTO sessions VALUES(?,1,?)`, hash("owner"), now+600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []emailMessage
+	a.send = func(to string, msg emailMessage) error {
+		if to != "guest@example.org" {
+			t.Fatal("wrong recipient")
+		}
+		sent = append(sent, msg)
+		return nil
+	}
+	cookie := &http.Cookie{Name: "__Host-session", Value: "owner"}
+	form := url.Values{"csrf": {fmt.Sprintf("%x", hash("csrf:owner"))}, "team": {"1"}, "action": {"invite"}, "email": {"guest@example.org"}}
+	check := func(notice string) {
+		t.Helper()
+		w := post(a, "/teams", form, cookie)
+		if w.Code != 303 || w.Header().Get("Location") != "/account?notice="+notice {
+			t.Fatal(w.Code, w.Header().Get("Location"))
+		}
+	}
+	check("invited")
+	check("pending")
+	pending := a.pending("team=?", 1)
+	if len(pending) != 1 || pending[0].Wait <= 0 {
+		t.Fatal("missing invitation or cooldown")
+	}
+	form.Set("action", "resend")
+	form.Set("invite", pending[0].ID)
+	form.Set("email", "other@example.org")
+	check("wait")
+	form.Set("team", "2")
+	check("unavailable")
+	form.Set("team", "1")
+	if _, err := a.db.Exec("UPDATE invitations SET expires=expires-60; UPDATE attempts SET created=created-60"); err != nil {
+		t.Fatal(err)
+	}
+	check("invited")
+	if len(sent) != 2 || sent[0].Invitation != sent[1].Invitation {
+		t.Fatal("unexpected invitation delivery")
+	}
+	if post(a, "/auth/code", url.Values{"email": {"guest@example.org"}, "token": {"valid"}}, nil).Code != 429 {
+		t.Fatal("shared mail quota was bypassed")
+	}
+}

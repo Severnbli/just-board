@@ -22,7 +22,7 @@ func testAppAt(t *testing.T, path string) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return &app{db: db, settings: settings{storageLimit: defaultStorageLimit, siteKey: "test-site", origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
+	return &app{db: db, settings: settings{mailLimits: defaultMailLimits, storageLimit: defaultStorageLimit, siteKey: "test-site", origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
 }
 
 func post(a *app, path string, data url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
@@ -113,7 +113,7 @@ func TestNicknameSubmission(t *testing.T) {
 	}
 	form.Set("nickname", "Sam")
 	result = post(a, "/account", form, session)
-	if result.Code != 303 || result.Header().Get("Location") != "/account" || a.session(page).nickname != "Sam" {
+	if result.Code != 303 || result.Header().Get("Location") != "/account?notice=saved" || a.session(page).nickname != "Sam" {
 		t.Fatal("account edit should stay on the account page")
 	}
 }

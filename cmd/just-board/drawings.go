@@ -91,7 +91,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 			}
 			list = append(list, item)
 		}
-		render(w, "drawings", map[string]any{"CSRF": u.csrf, "List": list, "Used": storageMB(used), "Limit": storageMB(a.storageLimit)})
+		render(w, "drawings", map[string]any{"Notice": notices[r.URL.Query().Get("notice")], "CSRF": u.csrf, "List": list, "Used": storageMB(used), "Limit": storageMB(a.storageLimit)})
 		return
 	}
 	publicID := strings.TrimPrefix(path, "/")
@@ -147,7 +147,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		}
 	}
 	rows.Close()
-	data := map[string]any{"CSRF": u.csrf, "Drawing": d, "Grants": grants}
+	data := map[string]any{"Notice": notices[r.URL.Query().Get("notice")], "CSRF": u.csrf, "Drawing": d, "Grants": grants}
 	if d.Role == 3 {
 		rows, err = tx.Query("SELECT id,name FROM teams JOIN memberships ON team=id WHERE account=?", u.id)
 		if err != nil {
@@ -193,8 +193,8 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 		_, err = tx.Exec("UPDATE drawings SET name=? WHERE id=?", name, id)
 	case "delete":
 		_, err = tx.Exec("DELETE FROM drawings WHERE id=?", id)
-	case "invite":
-		a.invite(w, tx, u, emailAddress(form.Get("email")), 0, id, role)
+	case "invite", "resend":
+		a.invite(w, r, tx, u, 0, id, role)
 		return
 	case "cancel":
 		_, err = tx.Exec("DELETE FROM invitations WHERE drawing=? AND id=?", id, form.Get("invite"))
@@ -226,8 +226,12 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 		return
 	}
 	if action == "delete" || action == "rename" && r.URL.Query().Get("share") != "1" {
-		http.Redirect(w, r, "/drawings", 303)
+		notice := "saved"
+		if action == "delete" {
+			notice = "deleted"
+		}
+		http.Redirect(w, r, "/drawings?notice="+notice, 303)
 		return
 	}
-	http.Redirect(w, r, r.URL.Path+"?share=1", 303)
+	http.Redirect(w, r, r.URL.Path+"?share=1&notice=saved", 303)
 }

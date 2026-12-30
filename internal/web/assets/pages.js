@@ -20,13 +20,28 @@ for (const button of document.querySelectorAll('[data-delete]')) {
 }
 if (confirmDelete) confirmDelete.querySelector('button').onclick = () => confirmDelete.close()
 
+function startCountdowns(root) {
+  for (const button of root.querySelectorAll('[data-wait]')) {
+    const until = Date.now() + Number(button.dataset.wait) * 1000
+    function update() {
+      if (!button.isConnected) return
+      const seconds = Math.ceil((until - Date.now()) / 1000)
+      button.disabled = seconds > 0
+      button.textContent = seconds > 0 ? 'Resend in ' + seconds + 's' : 'Resend'
+      if (seconds > 0) setTimeout(update, 1000)
+    }
+    update()
+  }
+}
+startCountdowns(document)
+
 const sharingLinks = document.querySelectorAll('[data-share]')
 if (sharingLinks.length) {
   const dialog = document.createElement('dialog')
   dialog.id = 'sharing'
   dialog.className = 'panel'
   dialog.setAttribute('aria-label', 'Sharing')
-  dialog.innerHTML = '<button type="button" autofocus>Close</button><p role="status"></p><div></div>'
+  dialog.innerHTML = '<button type="button" autofocus>Close</button><p class="notice" role="status"></p><div></div>'
   document.body.append(dialog)
   const status = dialog.querySelector('[role=status]')
   const content = dialog.querySelector('div')
@@ -50,8 +65,12 @@ if (sharingLinks.length) {
       const page = new DOMParser().parseFromString(await response.text(), 'text/html')
       const section = page.querySelector('section')
       if (!section) throw new Error('Missing sharing controls')
+      if (signal.aborted) return
+      const notice = section.querySelector('[role=status]')
+      status.textContent = notice.textContent
+      notice.remove()
       content.replaceChildren(...section.childNodes)
-      status.textContent = body ? 'Changes saved.' : ''
+      startCountdowns(content)
       if (body) dialog.querySelector('button').focus()
     } catch {
       if (!signal.aborted) status.textContent = 'Could not load sharing. Try again.'
@@ -72,9 +91,12 @@ if (sharingLinks.length) {
   }
   dialog.onsubmit = event => {
     event.preventDefault()
-    load(event.target.action, new URLSearchParams(new FormData(event.target, event.submitter)))
+    load(event.target.getAttribute('action'), new URLSearchParams(new FormData(event.target, event.submitter)))
   }
-  dialog.onclose = () => controller?.abort()
+  dialog.onclose = () => {
+    controller?.abort()
+    content.replaceChildren()
+  }
   window.addEventListener('keydown', event => {
     if (dialog.open || event.target.closest('#boardMenu, .brand')) event.stopPropagation()
   }, true)

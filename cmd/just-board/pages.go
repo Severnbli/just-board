@@ -14,6 +14,18 @@ func edit(csrf, name string, id any, team bool) map[string]any {
 	return map[string]any{"CSRF": csrf, "Name": name, "ID": id, "Team": team, "Kind": kind, "URL": path}
 }
 
+var notices = map[string]string{
+	"invited":     "Invitation request received.",
+	"wait":        "Please wait before sending another invitation to this address.",
+	"pending":     "An invitation is already pending. Use Resend when available.",
+	"limited":     "Invitation limit reached. Try again in 15 minutes.",
+	"failed":      "Email delivery failed. Try again later.",
+	"unavailable": "This invitation is no longer available.",
+	"invalid":     "Enter a valid email address.",
+	"saved":       "Changes saved.",
+	"deleted":     "Deleted.",
+}
+
 var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": edit}).Parse(`
 {{define "start"}}<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{if .}}Just Board – Online drawing board{{else}}Just Board{{end}}</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -37,12 +49,14 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{end}}
 <link rel="stylesheet" href="/assets/pages.css"><script defer src="/assets/pages.js"></script><body><main><header><strong class="brand">Just Board</strong>{{end}}
 {{define "content"}}</header><section>{{end}}
+{{define "notice"}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{define "resend"}}<button name="action" value="resend" data-wait="{{.Wait}}" {{if .Wait}}disabled{{end}}>Resend{{if .Wait}} in {{.Wait}}s{{end}}</button>{{end}}
 {{define "login"}}{{template "start" .origin}}{{template "content"}}<h1>Sign in</h1>
 <p>Draw diagrams with circles, squares, notes and links. Sign in to save and share boards with your team.</p>
 <form id="request" method="post" action="/auth/code"><label>Email<input type="email" name="email" required autocomplete="email"></label>
 {{if .siteKey}}<div id="challenge" data-key="{{.siteKey}}"></div>{{end}}<button{{if .siteKey}} disabled{{end}}>Send code</button></form>
 <form id="verify" method="post" action="/auth/verify" hidden><label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label><button>Sign in</button></form>
-<p role="status"></p><script src="/assets/login.js"></script>{{if .siteKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ready" async defer></script>{{end}}</section></main></body></html>{{end}}
+<p class="notice" role="status"></p><script src="/assets/login.js"></script>{{if .siteKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ready" async defer></script>{{end}}</section></main></body></html>{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 {{define "invitation"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Invitation</h1><p>{{.Name}}</p><form method="post">{{template "csrf" .}}<button>Accept invitation</button></form></section></main></body></html>{{end}}
 {{define "role"}}{{if eq . 3}}Owner{{else if eq . 2}}Editor{{else}}Viewer{{end}}{{end}}
@@ -61,20 +75,20 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{define "confirm"}}<dialog class="panel" id="confirm" aria-labelledby="question">
 <h2 id="question"></h2><p></p><button autofocus type="button">Cancel</button> <button type="button" class="danger" value="delete">Delete</button>
 </dialog>{{end}}
-{{define "drawings"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Boards</h1>
+{{define "drawings"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Boards</h1>{{template "notice" .}}
 <p>Storage for boards you own – {{.Used}} of {{.Limit}} MB</p>
 <form method="post">{{template "csrf" .}}<label>Board name<input name="name" required maxlength="100"></label><button>Create board</button></form>
 {{range .List}}<article><a class="drawing" href="/drawings/{{.PublicID}}">{{.Name}}</a><span>{{template "role" .Role}}</span> <a href="/drawings/{{.PublicID}}?share=1" data-share>Sharing</a>
 {{if eq .Role 3}}{{template "edit" (edit $.CSRF .Name .PublicID false)}}{{end}}</article>{{else}}<p>Create your first board to get started.</p>{{end}}{{template "confirm"}}</section></main></body></html>{{end}}
-{{define "share"}}{{template "start"}}<a href="/drawings">Boards</a> <a href="/drawings/{{.Drawing.PublicID}}">Open board</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>
+{{define "share"}}{{template "start"}}<a href="/drawings">Boards</a> <a href="/drawings/{{.Drawing.PublicID}}">Open board</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>{{template "notice" .}}
 <p>{{template "role" .Drawing.Role}}</p>
 {{if eq .Drawing.Role 3}}
 <form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<label>Invite by email<input type="email" name="email" required></label>{{template "roles" 1}} <button name="action" value="invite">Invite</button></form>
 {{if .Teams}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<input type="hidden" name="source" value="team"><select name="target" aria-label="Team">{{range .Teams}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select> {{template "roles" 1}} <button name="action" value="set">Add team</button></form>{{end}}
-{{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="invite" value="{{.ID}}">{{.Email}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
+{{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="invite" value="{{.ID}}">{{.Email}} {{template "resend" .}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
 {{end}}
 <h2>Access</h2>{{range .Grants}}<form method="post" action="/drawings/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="target" value="{{.ID}}">{{.Name}} ({{.Source}}) {{if eq $.Drawing.Role 3}}{{template "roles" .Role}} <button name="action" value="set">Save</button> <button name="action" value="revoke">Revoke</button>{{else}}{{template "role" .Role}}{{end}}</form>{{end}}</section></main></body></html>{{end}}
-{{define "account"}}{{template "start"}}<a href="/drawings">Boards</a>{{template "content"}}<h1>Account</h1><p>{{.Email}}</p>
+{{define "account"}}{{template "start"}}<a href="/drawings">Boards</a>{{template "content"}}<h1>Account</h1>{{template "notice" .}}<p>{{.Email}}</p>
 <form method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Nickname<input name="nickname" value="{{.Name}}" maxlength="40" required></label><button>Save</button></form>
 {{if .Name}}
 <h2>Invitations</h2>{{range .Invites}}<p><a href="/invitations/{{.ID}}">{{.Name}}</a></p>{{else}}<p>No pending invitations</p>{{end}}
@@ -83,7 +97,7 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{range .Teams}}{{$team:=.}}<article><h3>{{.Name}}</h3>{{if .Owner}}{{template "edit" (edit $.CSRF .Name .ID true)}}{{end}}</article>
 {{range .Members}}<form method="post" action="/teams">{{template "csrf" $}}<input type="hidden" name="team" value="{{$team.ID}}"><input type="hidden" name="member" value="{{.ID}}">{{.Name}} {{if and $team.Owner (ne .ID $.ID)}}<button name="action" value="remove">Remove</button>{{end}}</form>{{end}}
 <form method="post" action="/teams">{{template "csrf" $}}<input type="hidden" name="team" value="{{.ID}}">{{if .Owner}}<label>Invite by email<input type="email" name="email" required></label><button name="action" value="invite">Invite</button>{{else}}<button name="action" value="leave">Leave team</button>{{end}}</form>
-{{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/teams">{{template "csrf" $}}<input type="hidden" name="team" value="{{$team.ID}}"><input type="hidden" name="invite" value="{{.ID}}">{{.Email}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
+{{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/teams">{{template "csrf" $}}<input type="hidden" name="team" value="{{$team.ID}}"><input type="hidden" name="invite" value="{{.ID}}">{{.Email}} {{template "resend" .}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
 {{end}}{{end}}
 {{template "confirm"}}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button></form></section></main></body></html>{{end}}
 `))

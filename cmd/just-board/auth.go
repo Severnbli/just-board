@@ -83,6 +83,10 @@ func limit(tx *sql.Tx, kind, subject string, max, delay int) bool {
 	return err == nil
 }
 
+func (a *app) allowEmail(tx *sql.Tx) bool {
+	return limit(tx, "outgoing-email", "", a.total, 0)
+}
+
 func cookie(w http.ResponseWriter, name, value string, seconds int) {
 	http.SetCookie(w, &http.Cookie{Name: "__Host-" + name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: seconds})
 }
@@ -136,6 +140,10 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 		return
 	}
 	if !a.allowSignIn(w, tx, email) {
+		return
+	}
+	if !a.allowEmail(tx) {
+		http.Error(w, "Email limit reached. Try again in 15 minutes.", 429)
 		return
 	}
 	_, err = tx.Exec("INSERT OR REPLACE INTO challenges(id,email,digest,expires) VALUES(?,?,?,?)", id, email, a.digest(id, email, code), time.Now().Unix()+600)
@@ -347,7 +355,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(503)
 				return
 			}
-			target := "/account"
+			target := "/account?notice=saved"
 			if u.nickname == "" {
 				target = nextPath(r.PostForm.Get("next"))
 			}

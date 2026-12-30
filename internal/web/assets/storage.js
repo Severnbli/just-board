@@ -94,7 +94,7 @@ async function flush() {
       return
     }
     if (reply.status === 400) {
-      status.textContent = 'Drawing exceeds limits or contains invalid data'
+      status.textContent = 'Board exceeds limits or contains invalid data'
       return
     }
     if (!reply.ok) throw new Error('Save failed')
