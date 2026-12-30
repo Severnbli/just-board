@@ -67,7 +67,7 @@
   .toolsDivider { border-left: 1px solid var(--line) }
   .scale { top: auto; bottom: 16px; right: 16px; left: auto; transform: none }
   .scale button { padding-inline: 6px }
-  nav svg, #linkVariants svg, #linkTools svg {
+  nav svg:not(.menu-icon), #linkVariants svg, #linkTools svg {
     width: 18px;
     height: 18px;
     fill: none;

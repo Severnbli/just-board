@@ -48,6 +48,7 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 <meta name="twitter:card" content="summary_large_image">
 {{end}}
 <link rel="stylesheet" href="/assets/pages.css"><script defer src="/assets/pages.js"></script><body><main><header><strong class="brand">Just Board</strong>{{end}}
+{{define "icon"}}<svg class="menu-icon" aria-hidden="true"><use href="/assets/menu.svg#{{.}}"></use></svg>{{end}}
 {{define "content"}}</header><section>{{end}}
 {{define "notice"}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{define "resend"}}<button name="action" value="resend" data-wait="{{.Wait}}" {{if .Wait}}disabled{{end}}>Resend{{if .Wait}} in {{.Wait}}s{{end}}</button>{{end}}
@@ -61,7 +62,7 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 <form id="verify" method="post" action="/auth/verify" hidden><label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label><button>Sign in</button></form>
 <p class="notice" role="status"></p><script src="/assets/login.js"></script>{{if .siteKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ready" async defer></script>{{end}}</section></main></body></html>{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
-{{define "invitation"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Invitation</h1><p>{{.Name}}</p><form method="post">{{template "csrf" .}}<button>Accept invitation</button></form></section></main></body></html>{{end}}
+{{define "invitation"}}{{template "start"}}<a href="/account">{{template "icon" "account"}}Account</a>{{template "content"}}<h1>Invitation</h1><p>{{.Name}}</p><form method="post">{{template "csrf" .}}<button>Accept invitation</button></form></section></main></body></html>{{end}}
 {{define "role"}}{{if eq . 3}}Owner{{else if eq . 2}}Editor{{else}}Viewer{{end}}{{end}}
 {{define "roles"}}<select name="role" aria-label="Access level"><option value="1">Viewer</option><option value="2" {{if eq . 2}}selected{{end}}>Editor</option></select>{{end}}
 {{define "edit"}}
@@ -78,12 +79,12 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{define "confirm"}}<dialog class="panel" id="confirm" aria-labelledby="question">
 <h2 id="question"></h2><p></p><button autofocus type="button">Cancel</button> <button type="button" class="danger" value="delete">Delete</button>
 </dialog>{{end}}
-{{define "drawings"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Boards</h1>{{template "notice" .}}
+{{define "drawings"}}{{template "start"}}<a href="/account">{{template "icon" "account"}}Account</a>{{template "content"}}<h1>{{template "icon" "boards"}}Boards</h1>{{template "notice" .}}
 <p>Storage for boards you own – {{.Used}} of {{.Limit}} MB</p>
 <form method="post">{{template "csrf" .}}<label>Board name<input name="name" required maxlength="100"></label><button>Create board</button></form>
 {{range .List}}<article><a class="drawing" href="/boards/{{.PublicID}}">{{.Name}}</a><span>{{template "role" .Role}}</span> <a href="/boards/{{.PublicID}}?share=1" data-share>Sharing</a>
 {{if eq .Role 3}}{{template "edit" (edit $.CSRF .Name .PublicID false)}}{{end}}</article>{{else}}<p>Create your first board to get started.</p>{{end}}{{template "confirm"}}</section></main></body></html>{{end}}
-{{define "share"}}{{template "start"}}<a href="/boards">Boards</a> <a href="/boards/{{.Drawing.PublicID}}">Open board</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>{{template "notice" .}}
+{{define "share"}}{{template "start"}}<a href="/boards">{{template "icon" "boards"}}Boards</a> <a href="/boards/{{.Drawing.PublicID}}">Open board</a>{{template "content"}}<h1>{{.Drawing.Name}}</h1>{{template "notice" .}}
 <p>{{template "role" .Drawing.Role}}</p>
 {{if eq .Drawing.Role 3}}
 <form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" .}}<label>Invite by email<input type="email" name="email" required></label>{{template "roles" 1}} <button name="action" value="invite">Invite</button></form>
@@ -91,11 +92,11 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{if .Pending}}<h3>Pending invitations</h3>{{end}}{{range .Pending}}<form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="invite" value="{{.ID}}">{{.Email}} {{template "resend" .}} <button name="action" value="cancel">Cancel invitation</button></form>{{end}}
 {{end}}
 <h2>Access</h2>{{range .Grants}}<form method="post" action="/boards/{{$.Drawing.PublicID}}?share=1">{{template "csrf" $}}<input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="target" value="{{.ID}}">{{.Name}} ({{.Source}}) {{if eq $.Drawing.Role 3}}{{template "roles" .Role}} <button name="action" value="set">Save</button> <button name="action" value="revoke">Revoke</button>{{else}}{{template "role" .Role}}{{end}}</form>{{end}}</section></main></body></html>{{end}}
-{{define "account"}}{{template "start"}}<a href="/boards">Boards</a>{{template "content"}}<h1>Account</h1>{{template "notice" .}}<p>{{.Email}}</p>
+{{define "account"}}{{template "start"}}<a href="/boards">{{template "icon" "boards"}}Boards</a>{{template "content"}}<h1>{{template "icon" "account"}}Account</h1>{{template "notice" .}}<p>{{.Email}}</p>
 <form method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Nickname<input name="nickname" value="{{.Name}}" maxlength="40" required></label><button>Save</button></form>
 {{if .Name}}
 <h2>Invitations</h2>{{range .Invites}}<p><a href="/invitations/{{.ID}}">{{.Name}}</a></p>{{else}}<p>No pending invitations</p>{{end}}
-<h2>Teams</h2>
+<h2>{{template "icon" "teams"}}Teams</h2>
 <form method="post" action="/teams">{{template "csrf" .}}<label>Team name<input name="name" maxlength="80" required></label><button name="action" value="create">Create team</button></form>
 {{range .Teams}}{{$team:=.}}<article><h3>{{.Name}}</h3>{{if .Owner}}{{template "edit" (edit $.CSRF .Name .ID true)}}{{end}}</article>
 {{range .Members}}<form method="post" action="/teams">{{template "csrf" $}}<input type="hidden" name="team" value="{{$team.ID}}"><input type="hidden" name="member" value="{{.ID}}">{{.Name}} {{if and $team.Owner (ne .ID $.ID)}}<button name="action" value="remove">Remove</button>{{end}}</form>{{end}}
