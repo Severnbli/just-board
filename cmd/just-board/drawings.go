@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,13 +10,18 @@ import (
 	"just-board/internal/web"
 )
 
-const accessQuery = `SELECT d.id,d.name,CASE WHEN d.owner=? THEN 3 ELSE coalesce(max(g.role),0) END AS effective
+const accessQuery = `SELECT d.id,d.public_id,d.name,CASE WHEN d.owner=? THEN 3 ELSE coalesce(max(g.role),0) END AS effective
  FROM drawings d LEFT JOIN grants g ON g.drawing=d.id AND (g.account=? OR g.team IN (SELECT team FROM memberships WHERE account=?))`
 
+func newDrawingID() string {
+	return fmt.Sprintf("%x", hash(token()))
+}
+
 type drawing struct {
-	ID   int
-	Name string
-	Role int
+	PublicID string
+	ID       int
+	Name     string
+	Role     int
 }
 type grant struct {
 	ID, Role     int
@@ -23,7 +29,7 @@ type grant struct {
 }
 
 func storageMB(bytes int64) string {
-    return strconv.FormatFloat(float64(bytes)/1e6, 'f', -1, 64)
+	return strconv.FormatFloat(float64(bytes)/1e6, 'f', -1, 64)
 }
 
 func storageUsed(db interface{ QueryRow(string, ...any) *sql.Row }, owner int) (int64, error) {
@@ -56,13 +62,13 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 				http.Error(w, "Account storage limit reached. Reduce the size of your drawings before creating another.", http.StatusInsufficientStorage)
 				return
 			}
-			result, err := tx.Exec("INSERT INTO drawings(owner,name) VALUES(?,?)", u.id, name)
+			publicID := newDrawingID()
+			_, err = tx.Exec("INSERT INTO drawings(owner,name,public_id) VALUES(?,?,?)", u.id, name, publicID)
 			if err != nil || tx.Commit() != nil {
 				w.WriteHeader(500)
 				return
 			}
-			id, _ := result.LastInsertId()
-			http.Redirect(w, r, "/drawings/"+strconv.FormatInt(id, 10), 303)
+			http.Redirect(w, r, "/drawings/"+publicID, 303)
 			return
 		}
 		used, err := storageUsed(a.db, u.id)
@@ -79,7 +85,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		var list []drawing
 		for rows.Next() {
 			var item drawing
-			if rows.Scan(&item.ID, &item.Name, &item.Role) != nil {
+			if rows.Scan(&item.ID, &item.PublicID, &item.Name, &item.Role) != nil {
 				w.WriteHeader(500)
 				return
 			}
@@ -88,10 +94,11 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		render(w, "drawings", map[string]any{"CSRF": u.csrf, "List": list, "Used": storageMB(used), "Limit": storageMB(a.storageLimit)})
 		return
 	}
-	id, err := strconv.Atoi(strings.TrimPrefix(path, "/"))
-	if err != nil || id < 1 {
-		w.WriteHeader(404)
-		return
+	publicID := strings.TrimPrefix(path, "/")
+	lookup := " WHERE d.public_id=? GROUP BY d.id"
+	legacy, err := strconv.Atoi(publicID)
+	if err == nil && legacy > 0 && r.Method == "GET" {
+		lookup = " WHERE d.id=? GROUP BY d.id"
 	}
 	tx, err := a.db.Begin()
 	if err != nil {
@@ -100,10 +107,19 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	defer tx.Rollback()
 	var d drawing
-	if tx.QueryRow(accessQuery+" WHERE d.id=? GROUP BY d.id", u.id, u.id, u.id, id).Scan(&d.ID, &d.Name, &d.Role) != nil || d.Role == 0 {
+	if tx.QueryRow(accessQuery+lookup, u.id, u.id, u.id, publicID).Scan(&d.ID, &d.PublicID, &d.Name, &d.Role) != nil || d.Role == 0 {
 		w.WriteHeader(404)
 		return
 	}
+	if d.PublicID != publicID {
+		target := "/drawings/" + d.PublicID
+		if r.URL.Query().Get("share") == "1" {
+			target += "?share=1"
+		}
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
+	id := d.ID
 	if r.Method == "POST" {
 		if d.Role != 3 {
 			w.WriteHeader(403)

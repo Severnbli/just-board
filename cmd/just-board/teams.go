@@ -180,8 +180,8 @@ func (a *app) invitation(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	defer tx.Rollback()
 	var team, drawing, role int
-	var name string
-	err = tx.QueryRow(`SELECT coalesce(team,0),coalesce(drawing,0),coalesce(role,0),coalesce(t.name,d.name) FROM invitations i LEFT JOIN teams t ON t.id=i.team LEFT JOIN drawings d ON d.id=i.drawing WHERE i.id=? AND email=? AND expires>?`, id, u.email, time.Now().Unix()).Scan(&team, &drawing, &role, &name)
+	var name, publicID string
+	err = tx.QueryRow(`SELECT coalesce(team,0),coalesce(drawing,0),coalesce(role,0),coalesce(t.name,d.name),coalesce(d.public_id,'') FROM invitations i LEFT JOIN teams t ON t.id=i.team LEFT JOIN drawings d ON d.id=i.drawing WHERE i.id=? AND email=? AND expires>?`, id, u.email, time.Now().Unix()).Scan(&team, &drawing, &role, &name, &publicID)
 	if err != nil {
 		w.WriteHeader(404)
 		return
@@ -195,7 +195,7 @@ func (a *app) invitation(w http.ResponseWriter, r *http.Request, u user) {
 		_, err = tx.Exec("INSERT OR IGNORE INTO memberships VALUES(?,?)", team, u.id)
 	} else {
 		_, err = tx.Exec("INSERT INTO grants(drawing,account,role) VALUES(?,?,?) ON CONFLICT(drawing,account) DO UPDATE SET role=excluded.role", drawing, u.id, role)
-		next = "/drawings/" + strconv.Itoa(drawing)
+		next = "/drawings/" + publicID
 	}
 	if err == nil {
 		_, err = tx.Exec("DELETE FROM invitations WHERE id=?", id)

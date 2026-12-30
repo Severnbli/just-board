@@ -109,6 +109,10 @@ CREATE TABLE memberships(team INTEGER REFERENCES teams ON DELETE CASCADE, accoun
 CREATE TABLE drawings(id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES accounts, name TEXT NOT NULL, snapshot TEXT NOT NULL DEFAULT '[]', revision INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE grants(drawing INTEGER NOT NULL REFERENCES drawings ON DELETE CASCADE, account INTEGER REFERENCES accounts, team INTEGER REFERENCES teams ON DELETE CASCADE, role INTEGER NOT NULL CHECK(role IN (1,2)), CHECK((account IS NULL) != (team IS NULL)), UNIQUE(drawing,account), UNIQUE(drawing,team));
 CREATE TABLE invitations(id TEXT PRIMARY KEY, email TEXT NOT NULL, sender INTEGER NOT NULL REFERENCES accounts, team INTEGER REFERENCES teams ON DELETE CASCADE, drawing INTEGER REFERENCES drawings ON DELETE CASCADE, role INTEGER CHECK(role IN (1,2)), expires INTEGER NOT NULL, CHECK((team IS NULL) != (drawing IS NULL)), CHECK((role IS NULL) = (drawing IS NULL)));
+`, `
+ALTER TABLE drawings ADD COLUMN public_id TEXT;
+UPDATE drawings SET public_id=lower(hex(randomblob(32)));
+CREATE UNIQUE INDEX drawing_public_id ON drawings(public_id);
 `}
 
 func openStore(path string) (*sql.DB, error) {

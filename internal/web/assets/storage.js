@@ -8,8 +8,37 @@ if (!response.ok) {
 }
 
 export const drawing = await response.json()
+document.title = 'Just Board | ' + drawing.name
 export const key = 'just-board:' + drawing.account + ':' + location.pathname
 const draftKey = 'draft:' + key
+
+// Resolve old storage keys through the authenticated redirect before moving a draft.
+async function migrateLegacyStorage() {
+  const prefix = 'just-board:' + drawing.account + ':/drawings/'
+  const entries = [['draft:', localStorage], ['view:', sessionStorage], ['tool:', sessionStorage]]
+  const paths = new Set()
+  for (const [type, storage] of entries) {
+    for (const item of Object.keys(storage)) {
+      if (!item.startsWith(type + prefix)) continue
+      const id = item.slice((type + prefix).length)
+      if (/^[0-9]+$/.test(id)) paths.add(id)
+    }
+  }
+  for (const id of paths) {
+    const redirect = await fetch('/drawings/' + id)
+    if (!redirect.redirected || redirect.url !== location.href.split('#')[0]) continue
+    for (const [type, storage] of entries) {
+      const oldKey = type + prefix + id
+      const value = storage.getItem(oldKey)
+      if (value !== null && storage.getItem(type + key) === null) {
+        storage.setItem(type + key, value)
+        storage.removeItem(oldKey)
+      }
+    }
+    break
+  }
+}
+
 let revision = drawing.revision
 let pending
 let timer
@@ -105,6 +134,7 @@ export function saveSnapshot(snapshot) {
 }
 
 try {
+  await migrateLegacyStorage()
   const draft = JSON.parse(localStorage.getItem(draftKey))
   if (drawing.role < 2) {
     store()

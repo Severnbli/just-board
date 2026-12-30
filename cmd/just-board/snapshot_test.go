@@ -10,7 +10,7 @@ import (
 func TestDrawingAccess(t *testing.T) {
 	a := testApp(t)
 	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner'),('reader@example.org','Reader');
- INSERT INTO drawings(owner,name) VALUES(1,'Sketch');
+ INSERT INTO drawings(owner,name,public_id) VALUES(1,'Sketch',lower(hex(randomblob(32))));
  INSERT INTO teams(name,creator) VALUES('Design',1);
  INSERT INTO memberships VALUES(1,2);
  INSERT INTO grants(drawing,account,role) VALUES(1,2,1);
@@ -21,8 +21,12 @@ func TestDrawingAccess(t *testing.T) {
 	if _, err = a.db.Exec("INSERT INTO sessions VALUES(?,2,?)", hash("test"), time.Now().Unix()+600); err != nil {
 		t.Fatal(err)
 	}
+	var publicID string
+	if err := a.db.QueryRow("SELECT public_id FROM drawings WHERE id=1").Scan(&publicID); err != nil {
+		t.Fatal(err)
+	}
 	request := func(body string, expected int) {
-		r := httptest.NewRequest("PUT", "/api/drawings/1", strings.NewReader(body))
+		r := httptest.NewRequest("PUT", "/api/drawings/"+publicID, strings.NewReader(body))
 		r.Header.Set("Origin", a.origin)
 		r.Header.Set("Cookie", "__Host-session=test")
 		r.Header.Set("X-CSRF-Token", a.session(r).csrf)
@@ -64,7 +68,7 @@ func TestStorageLimit(t *testing.T) {
 func TestOwnerStorageQuota(t *testing.T) {
 	a := testApp(t)
 	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner'),('editor@example.org','Editor');
-    INSERT INTO drawings(owner,name) VALUES(1,'Sketch'),(1,'Other');
+    INSERT INTO drawings(owner,name,public_id) VALUES(1,'Sketch',lower(hex(randomblob(32)))),(1,'Other',lower(hex(randomblob(32))));
     INSERT INTO grants(drawing,account,role) VALUES(1,2,2);`)
 	if err != nil {
 		t.Fatal(err)
@@ -74,9 +78,13 @@ func TestOwnerStorageQuota(t *testing.T) {
 	}
 	const figure = `[{"type":"circle","size":10,"title":"é"}]`
 	a.storageLimit = int64(len(figure) + 2)
+	var publicID string
+	if err := a.db.QueryRow("SELECT public_id FROM drawings WHERE id=1").Scan(&publicID); err != nil {
+		t.Fatal(err)
+	}
 	request := func(method, body string, expected int) {
 		t.Helper()
-		r := httptest.NewRequest(method, "/api/drawings/1", strings.NewReader(body))
+		r := httptest.NewRequest(method, "/api/drawings/"+publicID, strings.NewReader(body))
 		r.Header.Set("Origin", a.origin)
 		r.Header.Set("Cookie", "__Host-session=test")
 		r.Header.Set("X-CSRF-Token", a.session(r).csrf)

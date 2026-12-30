@@ -1,8 +1,12 @@
 package main
 
 import (
+	"database/sql"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestBackupRestore(t *testing.T) {
@@ -34,5 +38,43 @@ func TestBackupRestore(t *testing.T) {
 	err = restored.QueryRow(`SELECT snapshot FROM drawings JOIN accounts ON owner=accounts.id JOIN sessions ON account=accounts.id WHERE email='a@example.org' AND token=x'01' AND revision=3`).Scan(&snapshot)
 	if err != nil || snapshot != "[{}]" {
 		t.Fatal(snapshot, err)
+	}
+}
+
+func TestDrawingPublicIDMigration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(migrations[0] + `
+        PRAGMA user_version=1;
+        INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner');
+        INSERT INTO drawings(owner,name) VALUES(1,'Sketch'),(1,'Other');`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := testAppAt(t, path)
+	if _, err = a.db.Exec("INSERT INTO sessions VALUES(?,1,?)", hash("test"), time.Now().Unix()+600); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Cookie", "__Host-session=test")
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		return w
+	}
+	old := get("/drawings/1")
+	target := old.Header().Get("Location")
+	if old.Code != 302 || len(target) != len("/drawings/")+64 || nextPath(target) != target {
+		t.Fatal(old.Code, target)
+	}
+	if get("/drawings/2").Header().Get("Location") == target || get(target).Code != 200 || get("/api"+target).Code != 200 {
+		t.Fatal("drawing IDs must be unique and usable")
+	}
+	if get("/api/drawings/1").Code != 404 || !strings.Contains(get("/drawings").Body.String(), target) {
+		t.Fatal("expected public drawing links")
 	}
 }

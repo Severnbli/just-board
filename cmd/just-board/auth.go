@@ -207,7 +207,7 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 	w.WriteHeader(204)
 }
 
-var destination = regexp.MustCompile("^/(?:drawings(?:/[0-9]+)?|invitations/[a-f0-9]+|account)$")
+var destination = regexp.MustCompile("^/(?:drawings(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account)$")
 
 func nextPath(path string) string {
 	if destination.MatchString(path) {

@@ -95,8 +95,8 @@ func validSnapshot(shapes []shape) bool {
 }
 
 func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
-	id, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/drawings/"))
-	if err != nil || id < 1 {
+	publicID := strings.TrimPrefix(r.URL.Path, "/api/drawings/")
+	if len(publicID) != 64 {
 		w.WriteHeader(404)
 		return
 	}
@@ -132,13 +132,13 @@ func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	defer tx.Rollback()
 	var d drawing
-	if tx.QueryRow(accessQuery+" WHERE d.id=? GROUP BY d.id", u.id, u.id, u.id, id).Scan(&d.ID, &d.Name, &d.Role) != nil || d.Role == 0 {
+	if tx.QueryRow(accessQuery+" WHERE d.public_id=? GROUP BY d.id", u.id, u.id, u.id, publicID).Scan(&d.ID, &d.PublicID, &d.Name, &d.Role) != nil || d.Role == 0 {
 		w.WriteHeader(404)
 		return
 	}
 	var revision, owner int
 	var snapshot string
-	if tx.QueryRow("SELECT revision,snapshot,owner FROM drawings WHERE id=?", id).Scan(&revision, &snapshot, &owner) != nil {
+	if tx.QueryRow("SELECT revision,snapshot,owner FROM drawings WHERE id=?", d.ID).Scan(&revision, &snapshot, &owner) != nil {
 		w.WriteHeader(500)
 		return
 	}
@@ -179,13 +179,13 @@ func (a *app) snapshot(w http.ResponseWriter, r *http.Request, u user) {
 		}
 	}
 	if copying {
-		result, err := tx.Exec("INSERT INTO drawings(owner,name,snapshot) VALUES(?,?,?)", u.id, "Copy of "+d.Name, string(input.Snapshot))
+		copyID := newDrawingID()
+		_, err = tx.Exec("INSERT INTO drawings(owner,name,snapshot,public_id) VALUES(?,?,?,?)", u.id, "Copy of "+d.Name, string(input.Snapshot), copyID)
 		if err != nil || tx.Commit() != nil {
 			w.WriteHeader(500)
 			return
 		}
-		copyID, _ := result.LastInsertId()
-		json.NewEncoder(w).Encode(map[string]int64{"id": copyID})
+		json.NewEncoder(w).Encode(map[string]string{"id": copyID})
 		return
 	}
 	if _, err = tx.Exec("UPDATE drawings SET snapshot=?,revision=revision+1 WHERE id=?", string(input.Snapshot), d.ID); err != nil || tx.Commit() != nil {
