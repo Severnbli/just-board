@@ -115,3 +115,22 @@ article span {
   form button:only-of-type { flex: 1 }
   .drawing { flex-basis: 100% }
 }
+article h3 { margin: 0 auto 0 0 }
+.pencil, .panel button.danger, #confirm button:first-of-type {
+  color: var(--ink);
+  background: white;
+  border-color: var(--line);
+}
+.pencil { padding: 10px }
+.pencil:enabled:hover, #confirm button:first-of-type:hover { background: var(--tint); color: var(--accent) }
+.panel button.danger { color: #a52e45; border-color: #efd6dc }
+.panel button.danger:hover { background: #fff0f2; color: #862238 }
+.edit {
+  width: min(320px, 100vw - 28px);
+  margin: 6px 0 0;
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+}
+.edit form { margin: 0 }
+.edit label { flex-basis: 100% }
+#confirm h2 { margin: 0; padding: 0; border: 0 }

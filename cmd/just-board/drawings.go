@@ -59,7 +59,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 				return
 			}
 			if used > a.storageLimit-int64(len("[]")) {
-				http.Error(w, "Account storage limit reached. Reduce the size of your drawings before creating another.", http.StatusInsufficientStorage)
+				http.Error(w, "Account storage limit reached. Reduce the size of your boards before creating another.", http.StatusInsufficientStorage)
 				return
 			}
 			publicID := newDrawingID()
@@ -191,6 +191,8 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 			return
 		}
 		_, err = tx.Exec("UPDATE drawings SET name=? WHERE id=?", name, id)
+	case "delete":
+		_, err = tx.Exec("DELETE FROM drawings WHERE id=?", id)
 	case "invite":
 		a.invite(w, tx, u, emailAddress(form.Get("email")), 0, id, role)
 		return
@@ -221,6 +223,10 @@ func (a *app) share(w http.ResponseWriter, r *http.Request, u user, tx *sql.Tx, 
 	}
 	if err != nil || tx.Commit() != nil {
 		w.WriteHeader(500)
+		return
+	}
+	if action == "delete" || action == "rename" && r.URL.Query().Get("share") != "1" {
+		http.Redirect(w, r, "/drawings", 303)
 		return
 	}
 	http.Redirect(w, r, r.URL.Path+"?share=1", 303)

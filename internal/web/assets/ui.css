@@ -50,3 +50,17 @@ button:disabled { opacity: .46; cursor: default }
   height: 25px;
   background: url("/assets/icon-96.png") center / contain no-repeat;
 }
+.panel {
+  box-sizing: border-box;
+  width: min(420px, 100vw - 28px);
+  max-height: 85dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 12px 42px #19253d27;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop { background: #19253d55 }

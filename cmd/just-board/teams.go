@@ -92,12 +92,24 @@ func (a *app) teamAction(w http.ResponseWriter, r *http.Request, u user) {
 	}
 	defer tx.Rollback()
 	id, _ := strconv.Atoi(form.Get("team"))
-	switch form.Get("action") {
-	case "create":
+	action := form.Get("action")
+	if action == "rename" || action == "delete" || action == "invite" {
+		var creator int
+		if tx.QueryRow("SELECT creator FROM teams WHERE id=?", id).Scan(&creator) != nil || creator != u.id {
+			w.WriteHeader(403)
+			return
+		}
+	}
+	switch action {
+	case "create", "rename":
 		name := strings.TrimSpace(form.Get("name"))
 		if name == "" || len([]rune(name)) > 80 {
 			w.WriteHeader(400)
 			return
+		}
+		if action == "rename" {
+			_, err = tx.Exec("UPDATE teams SET name=? WHERE id=? AND creator=?", name, id, u.id)
+			break
 		}
 		result, e := tx.Exec("INSERT INTO teams(name,creator) VALUES(?,?)", name, u.id)
 		if e != nil {
@@ -106,6 +118,8 @@ func (a *app) teamAction(w http.ResponseWriter, r *http.Request, u user) {
 		}
 		teamID, _ := result.LastInsertId()
 		_, err = tx.Exec("INSERT INTO memberships VALUES(?,?)", teamID, u.id)
+	case "delete":
+		_, err = tx.Exec("DELETE FROM teams WHERE id=? AND creator=?", id, u.id)
 	case "leave":
 		_, err = tx.Exec("DELETE FROM memberships WHERE team=? AND account=? AND team IN (SELECT id FROM teams WHERE creator!=?)", id, u.id, u.id)
 	case "remove":
@@ -113,11 +127,6 @@ func (a *app) teamAction(w http.ResponseWriter, r *http.Request, u user) {
 	case "cancel":
 		_, err = tx.Exec("DELETE FROM invitations WHERE id=? AND sender=? AND team=?", form.Get("invite"), u.id, id)
 	case "invite":
-		var creator int
-		if tx.QueryRow("SELECT creator FROM teams WHERE id=?", id).Scan(&creator) != nil || creator != u.id {
-			w.WriteHeader(403)
-			return
-		}
 		a.invite(w, tx, u, emailAddress(form.Get("email")), id, 0, 0)
 		return
 	default:
