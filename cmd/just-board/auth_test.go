@@ -241,3 +241,35 @@ func TestSessionRestartAndLogout(t *testing.T) {
 		t.Fatal("logout failed to revoke session")
 	}
 }
+
+func TestRegistrationDisabled(t *testing.T) {
+	a := testApp(t)
+	var code string
+	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
+	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
+	pending := post(a, "/auth/code", data, nil)
+	if pending.Code != 204 {
+		t.Fatal(pending.Code)
+	}
+	a.registrationDisabled = true
+	data.Set("email", "b@example.org")
+	verify := url.Values{"code": {code}}
+	if got := post(a, "/auth/verify", verify, pending.Result().Cookies()[0]); got.Code != 403 {
+		t.Fatal(got.Code)
+	}
+	code = ""
+	if got := post(a, "/auth/code", data, nil); got.Code != 403 || code != "" {
+		t.Fatal("unexpected code request result", got.Code)
+	}
+	if _, err := a.db.Exec("INSERT INTO accounts(email) VALUES(?)", data.Get("email")); err != nil {
+		t.Fatal(err)
+	}
+	existing := post(a, "/auth/code", data, nil)
+	if existing.Code != 204 || code == "" {
+		t.Fatal(existing.Code)
+	}
+	verify.Set("code", code)
+	if got := post(a, "/auth/verify", verify, existing.Result().Cookies()[0]); got.Code != 204 {
+		t.Fatal(got.Code)
+	}
+}

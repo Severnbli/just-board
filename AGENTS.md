@@ -6,6 +6,14 @@ Just Board is a self-hosted web app for simple drawings. Keep drawings in browse
 
 Keep private deployment details out of tracked files, Git history, PRs, issues and other remote content. Never publish SSH targets, hostnames, usernames, IP addresses, server paths or credentials. Use generic placeholders in shared instructions and keep actual values in private local notes.
 
+# Environment files
+
+Use [.env.example](.env.example) as the layout for local `.env` files. Group related settings in the order used by the template and separate groups with one blank line. Write one `UPPER_SNAKE_CASE=value` assignment per line with no spaces around `=`. Use lowercase `true` and `false` for switches.
+
+Place short `# ` comments above the settings they describe. Explain what each setting controls, when it is required, and how to choose a value. Include safe defaults, units, dependencies and relevant official documentation links. Keep existing reference links when editing comments.
+
+Leave deployment-specific values blank in the template. When refreshing a private `.env`, back it up first and preserve existing assignments exactly. Check the result with `docker compose config -q` to avoid printing secrets.
+
 # Branches and releases
 
 Create a feature branch from `dev` for each change. Commit on the feature branch, push it and open a pull request targeting `dev`. Never commit directly to `dev` or `main`. When the user requests a release, open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
