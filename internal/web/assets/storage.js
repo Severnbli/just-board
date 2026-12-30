@@ -90,7 +90,7 @@ async function flush() {
     if (reply.status === 409) return pause()
     if (reply.status === 507) {
       if (pending !== snapshot) timer = setTimeout(flush, 350)
-      else status.textContent = 'Owner storage limit reached. Reduce the board size to save.'
+      else status.textContent = (await reply.text()).trim() + ' Reduce the board size to save.'
       return
     }
     if (reply.status === 400) {
@@ -167,7 +167,7 @@ copy.onclick = async () => {
     const reply = await write('POST', snapshot)
     if ([401, 403, 404].includes(reply.status)) return closeDrawing()
     if (reply.status === 507) {
-      status.textContent = 'Your storage limit prevents saving a copy.'
+      status.textContent = (await reply.text()).trim() + ' Copy could not be saved.'
       return
     }
     if (!reply.ok) throw new Error('Copy failed')

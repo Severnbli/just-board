@@ -35,7 +35,7 @@ func parseStorageLimit(value string) (int64, error) {
 			return size.Num().Int64(), nil
 		}
 	}
-	return 0, fmt.Errorf("USER_STORAGE_LIMIT must specify a positive whole number of bytes, such as 10MB or 0.5GB")
+	return 0, fmt.Errorf("Storage limit must specify a positive whole number of bytes, such as 10MB or 0.5GB")
 }
 
 type mailLimits struct {
@@ -46,7 +46,7 @@ var defaultMailLimits = mailLimits{total: 100, senderLimit: 20, recipient: 5, de
 
 type settings struct {
 	mailLimits
-	storageLimit                                            int64
+	storageLimit, maxStorage                                int64
 	registrationDisabled                                    bool
 	origin, siteKey, secret, digestKey                      string
 	smtpHost, smtpPort, tlsMode, username, password, sender string
@@ -86,7 +86,13 @@ func loadSettings() (settings, error) {
 	var err error
 	c.storageLimit, err = parseStorageLimit(os.Getenv("USER_STORAGE_LIMIT"))
 	if err != nil {
-		return c, err
+		return c, fmt.Errorf("USER_STORAGE_LIMIT: %w", err)
+	}
+	if value := strings.TrimSpace(os.Getenv("MAX_STORAGE")); value != "" {
+		c.maxStorage, err = parseStorageLimit(value)
+		if err != nil {
+			return c, fmt.Errorf("MAX_STORAGE: %w", err)
+		}
 	}
 	switch strings.TrimSpace(os.Getenv("TURNSTILE_ENABLED")) {
 	case "", "true":
