@@ -6,13 +6,32 @@ import (
 )
 
 var pages = template.Must(template.New("pages").Parse(`
-{{define "start"}}<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Just Board</title><link rel="stylesheet" href="/assets/pages.css"><body><main><header><strong class="brand">Just Board</strong>{{end}}
+{{define "start"}}<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{if .}}Just Board – Online drawing board{{else}}Just Board{{end}}</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/assets/icon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/assets/icon-180.png" sizes="180x180">
+<meta name="theme-color" content="#4744cf">
+{{if .}}
+<link rel="canonical" href="{{.}}/login">
+<meta name="description" content="Draw diagrams with circles, squares, notes and links in Just Board. Sign in to save and share drawings with your team.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{.}}/login">
+<meta property="og:title" content="Just Board – Online drawing board">
+<meta property="og:description" content="Draw diagrams with circles, squares, notes and links in Just Board.">
+<meta property="og:image" content="{{.}}/assets/preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Just Board logo beside a circle linked to a square on a dotted grid">
+<meta name="twitter:card" content="summary_large_image">
+{{end}}
+<link rel="stylesheet" href="/assets/pages.css"><body><main><header><strong class="brand">Just Board</strong>{{end}}
 {{define "content"}}</header><section>{{end}}
-{{define "login"}}{{template "start"}}{{template "content"}}<h1>Sign in</h1>
+{{define "login"}}{{template "start" .origin}}{{template "content"}}<h1>Sign in</h1>
 <form id="request" method="post" action="/auth/code"><label>Email<input type="email" name="email" required autocomplete="email"></label>
-{{if .}}<div id="challenge" data-key="{{.}}"></div>{{end}}<button{{if .}} disabled{{end}}>Send code</button></form>
+{{if .siteKey}}<div id="challenge" data-key="{{.siteKey}}"></div>{{end}}<button{{if .siteKey}} disabled{{end}}>Send code</button></form>
 <form id="verify" method="post" action="/auth/verify" hidden><label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label><button>Sign in</button></form>
-<p role="status"></p><script src="/assets/login.js"></script>{{if .}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ready" async defer></script>{{end}}</section></main></body></html>{{end}}
+<p role="status"></p><script src="/assets/login.js"></script>{{if .siteKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ready" async defer></script>{{end}}</section></main></body></html>{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 {{define "invitation"}}{{template "start"}}<a href="/account">Account</a>{{template "content"}}<h1>Invitation</h1><p>{{.Name}}</p><form method="post">{{template "csrf" .}}<button>Accept invitation</button></form></section></main></body></html>{{end}}
 {{define "role"}}{{if eq . 3}}Owner{{else if eq . 2}}Editor{{else}}Viewer{{end}}{{end}}

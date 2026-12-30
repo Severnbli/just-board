@@ -269,16 +269,39 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-	} else if r.Method == "GET" {
+	} else if r.Method == "GET" || r.Method == "HEAD" {
 		switch path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			fmt.Fprintf(w, "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n", a.origin)
+			return
+		case "/sitemap.xml":
+			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+			fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>%s/login</loc></url>
+</urlset>
+`, a.origin)
+			return
+		case "/favicon.ico":
+			r.URL.Path = "/assets/favicon.ico"
+			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
+			return
+		case "/assets/icon-96.png", "/assets/icon-180.png", "/assets/preview.png":
+			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
+			return
 		case "/login":
-			render(w, "login", a.siteKey)
+			render(w, "login", map[string]string{"origin": a.origin, "siteKey": a.siteKey})
 			return
 		case "/assets/login.js", "/assets/pages.css", "/assets/ui.css":
 			http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 			return
 		}
 	} else {
+		w.WriteHeader(405)
+		return
+	}
+	if r.Method == "HEAD" {
 		w.WriteHeader(405)
 		return
 	}
@@ -291,6 +314,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	w.Header().Set("X-Robots-Tag", "noindex")
 	if strings.HasPrefix(path, "/api/drawings/") {
 		if u.nickname == "" {
 			w.WriteHeader(403)

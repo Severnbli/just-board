@@ -18,6 +18,9 @@ func localEditor() http.Handler {
 			return
 		}
 		switch r.URL.Path {
+		case "/favicon.ico":
+			r.URL.Path = "/assets/favicon.ico"
+		case "/assets/icon-96.png", "/assets/icon-180.png":
 		case "/assets/storage.js":
 			r.URL.Path = "/assets/local.js"
 		case "/", "/assets/app.js", "/assets/links.js", "/assets/snapshot.js",
