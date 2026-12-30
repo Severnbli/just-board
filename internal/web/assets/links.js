@@ -117,6 +117,51 @@ export function nearestBorders(shapes, from, to) {
   Object.assign(to, b)
 }
 
+// Clip a line segment to the selection rectangle, including its edges.
+function segmentTouches(a, b, box) {
+  let start = 0, end = 1
+  for (const axis of ['x', 'y']) {
+    const delta = b[axis] - a[axis]
+    const low = box.min[axis] - a[axis]
+    const high = box.max[axis] - a[axis]
+    if (!delta) {
+      if (low > 0 || high < 0) return false
+      continue
+    }
+    start = Math.max(start, Math.min(low / delta, high / delta))
+    end = Math.min(end, Math.max(low / delta, high / delta))
+  }
+  return start <= end
+}
+
+function midpoint(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+// A cubic stays inside the bounds of its control points. Split only the
+// portions that could touch the box, down to a quarter of a screen pixel.
+function curveTouches(a, b, c, d, box, tolerance) {
+  const left = Math.min(a.x, b.x, c.x, d.x)
+  const right = Math.max(a.x, b.x, c.x, d.x)
+  const top = Math.min(a.y, b.y, c.y, d.y)
+  const bottom = Math.max(a.y, b.y, c.y, d.y)
+  if (left > box.max.x || right < box.min.x || top > box.max.y || bottom < box.min.y) return false
+  if (right - left <= tolerance && bottom - top <= tolerance) return true
+  const ab = midpoint(a, b), bc = midpoint(b, c), cd = midpoint(c, d)
+  const abc = midpoint(ab, bc), bcd = midpoint(bc, cd)
+  const middle = midpoint(abc, bcd)
+  return curveTouches(a, ab, abc, middle, box, tolerance) ||
+    curveTouches(middle, bcd, cd, d, box, tolerance)
+}
+
+export function linkTouches(shapes, link, box, scale) {
+  const from = resolvePoint(shapes, link.from)
+  const to = resolvePoint(shapes, link.to)
+  if (link.variant === 'simple') return segmentTouches(from, to, box)
+  const [a, b] = controls(link, from, to)
+  return curveTouches(from, a, b, to, box, 0.25 / scale)
+}
+
 export function relativeControl(anchor, other, point) {
   const dx = other.x - anchor.x
   const dy = other.y - anchor.y

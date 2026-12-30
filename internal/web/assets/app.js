@@ -1,7 +1,7 @@
 import { drawing, key, saveSnapshot } from "/assets/storage.js"
 import {
   applyBend, borderPoint, controls, faceEachOther,
-  nearestBorders, randomBend, randomizeLink, relativeControl, resolvePoint, snapTarget
+  linkTouches, nearestBorders, randomBend, randomizeLink, relativeControl, resolvePoint, snapTarget
 } from './links.js'
 import { prepareSnapshot } from './snapshot.js'
 
@@ -108,7 +108,7 @@ deselectAll.onclick = () => {
 
 selectAll.onclick = () => {
   menu.hidden = true
-  selected = shapes.filter(shape => shape.type !== 'link')
+  selected = [...shapes]
   activateMode('move')
 }
 
@@ -463,9 +463,14 @@ function showInput(input, value) {
 function renderInspector() {
   inspector.hidden = !selected.length
   if (!selected.length) return
-  const [first] = selected
-  const group = selected.length > 1
-  const link = first.type === 'link'
+  const figures = selected.filter(shape => shape.type !== 'link')
+  const first = figures[0] || selected[0]
+  const group = figures.length > 1
+  const link = !figures.length
+  if (link && selected.length > 1) {
+    inspector.hidden = true
+    return
+  }
   properties.hidden = link
   linkType.parentElement.hidden = !link
   if (link) {
@@ -473,8 +478,7 @@ function renderInspector() {
     linkType.value = first.variant === 'simple' ? 'simple' : 'curved'
     return
   }
-  const figures = selected.filter(shape => shape.type !== 'link')
-  const type = selected.every(shape => shape.type === first.type) ? first.type : 'mixed'
+  const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   const bounds = selectionBounds()
   document.querySelector('#singleSize').hidden = group
@@ -503,6 +507,7 @@ function renderInspector() {
 function resizeSelection(bounds, positions, scale) {
   boardCore.resize(bounds, positions, selected, scale)
   selected.forEach((shape, index) => {
+    if (shape.type === 'link') return
     const original = positions[index]
     const ratio = shape.size / original.size
     for (const field of ['title', 'description']) {
@@ -558,7 +563,8 @@ properties.onpointerdown = event => {
   const extent = input === inputs.height ? bounds.height :
     input === inputs.width || input === inputs.size ? bounds.width : null
   const field = input === inputs.descriptionFontSize ? 'description' : 'title'
-  const initial = input === inputs.roundness ? selected[0].roundness ?? 0 : fontSize(selected[0], field)
+  const first = selected.find(shape => shape.type !== 'link')
+  const initial = input === inputs.roundness ? first.roundness ?? 0 : fontSize(first, field)
   adjustment = {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
@@ -699,10 +705,11 @@ function render() {
     if (selected.includes(shape)) element.classList.add('selected')
     else if (linkedIds.has(shape.id)) element.classList.add('linked')
   }
-  if (selected.length && selected[0].type !== 'link' && document.querySelector('#move').ariaPressed === 'true') {
+  const figures = selected.filter(shape => shape.type !== 'link')
+  if (figures.length && document.querySelector('#move').ariaPressed === 'true') {
     const bounds = selectionBounds()
     const { left, top, width, height } = bounds
-    if (selected.length > 1) {
+    if (figures.length > 1) {
       const outline = document.createElement('div')
       outline.className = 'groupBounds'
       position(outline, left, top)
@@ -713,8 +720,8 @@ function render() {
     const handle = document.createElement('div')
     handle.className = 'handle'
     position(handle, left + width, top + height)
-    handle.onpointerdown = event => start(event, selected[0], bounds)
-    handle.oncontextmenu = event => openMenu(event, selected[0])
+    handle.onpointerdown = event => start(event, figures[0], bounds)
+    handle.oncontextmenu = event => openMenu(event, figures[0])
     scene.append(handle)
   }
   if (pendingPoint) endpoint(pendingPoint, 'from')
@@ -879,8 +886,10 @@ copy.onclick = () => {
   const links = shapes.filter(shape => shape.type === 'link' &&
     (selection.has(shape) || ids.has(shape.from.id) && ids.has(shape.to.id)))
   const copyPoint = point => ids.has(point.id) ? point : resolvePoint(shapes, point)
+  const anchor = selected.find(item => item.type !== 'link') || selected[0]
   clipboard = {
-    anchor: figures.length ? figures.indexOf(selected[0]) : links.indexOf(selected[0]),
+    anchor: figures.length ? figures.indexOf(anchor) : links.indexOf(anchor),
+    selected: [...figures, ...links].map(shape => selection.has(shape)),
     items: structuredClone([...figures, ...links.map(link => ({
       ...link, from: copyPoint(link.from), to: copyPoint(link.to)
     }))])
@@ -911,7 +920,7 @@ paste.onclick = () => {
     return { ...shape, id, x: shape.x + dx, y: shape.y + dy }
   })
   shapes.push(...pasted)
-  selected = pasted.filter(shape => (shape.type === 'link') === (first.type === 'link'))
+  selected = pasted.filter((shape, index) => clipboard.selected[index])
   selected.unshift(...selected.splice(clipboard.anchor, 1))
   copy.click()
   render()
@@ -958,11 +967,6 @@ function start(event, shape, resize) {
     if (!shape) return
     if (selected.includes(shape)) {
       selected = selected.filter(item => item !== shape)
-    } else if (shape.type === 'link') {
-      if (selected.length) return
-      selected = [shape]
-    } else if (selected[0]?.type === 'link') {
-      selected = [shape]
     } else {
       selected.push(shape)
     }
@@ -1050,8 +1054,12 @@ board.onpointermove = event => {
     const top = Math.min(drag.y, event.clientY)
     const right = left + Math.abs(dx)
     const bottom = top + Math.abs(dy)
+    const box = {
+      min: { x: (left - view.x) / view.scale, y: (top - view.y) / view.scale },
+      max: { x: (right - view.x) / view.scale, y: (bottom - view.y) / view.scale }
+    }
     selected = shapes.filter(shape => {
-      if (shape.type === 'link') return false
+      if (shape.type === 'link') return linkTouches(shapes, shape, box, view.scale)
       const x = view.x + shape.x * view.scale
       const y = view.y + shape.y * view.scale
       const size = shape.size * view.scale
@@ -1072,29 +1080,35 @@ board.onpointermove = event => {
     const scale = 1 + 2 * (dx + dy) / ((width + height) * view.scale)
     resizeSelection(drag.resize, drag.positions, scale)
   } else {
+    const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
     selected.forEach((shape, index) => {
+      if (shape.type === 'link') return
+      shape.x = drag.positions[index].x + dx / view.scale
+      shape.y = drag.positions[index].y + dy / view.scale
+    })
+    updateMovedLinks()
+    // An endpoint on a moving figure already travels with that figure.
+    const move = point => ids.has(point.id) ? point : moveEndpoint(point, dx / view.scale, dy / view.scale)
+    selected.forEach((shape, index) => {
+      if (shape.type !== 'link') return
       const initial = drag.positions[index]
-      if (shape.type === 'link') {
-        const from = moveEndpoint(initial.from, dx / view.scale, dy / view.scale)
-        const to = moveEndpoint(initial.to, dx / view.scale, dy / view.scale)
-        const a = resolvePoint(shapes, from)
-        const b = resolvePoint(shapes, to)
-        if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
-        if (!drag.bend && Math.hypot(dx, dy) <= 4) return
-        if (shape.variant === 'simple' || initial.manual) {
-          Object.assign(shape, { from, to, manual: true })
-          return
-        }
-        // Keep one random sample throughout the drag, including pointer release.
-        drag.bend ||= randomBend()
-        const moved = { from, to, manual: true }
-        if (applyBend(shapes, moved, drag.bend)) Object.assign(shape, moved)
+      if (ids.has(initial.from.id) && ids.has(initial.to.id)) return
+      const from = move(initial.from)
+      const to = move(initial.to)
+      const a = resolvePoint(shapes, from)
+      const b = resolvePoint(shapes, to)
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
+      if (Math.hypot(dx, dy) <= 4 && !drag.bends) return
+      if (shape.variant === 'simple' || initial.manual) {
+        Object.assign(shape, { from, to, manual: true })
         return
       }
-      shape.x = initial.x + dx / view.scale
-      shape.y = initial.y + dy / view.scale
+      // Keep one random sample per curve throughout the drag.
+      drag.bends ||= new Map()
+      if (!drag.bends.has(shape)) drag.bends.set(shape, randomBend())
+      const moved = { from, to, manual: true }
+      if (applyBend(shapes, moved, drag.bends.get(shape))) Object.assign(shape, moved)
     })
-    if (drag.initialShape.type !== 'link') updateMovedLinks()
   }
   render()
 }
