@@ -2,6 +2,8 @@
 
 Draw shapes and connect them with lines.
 
+![Just Board editor showing a debugging flowchart with coffee, more bugs and a cat in charge of QA](docs/editor.png)
+
 ## Local editor
 
 With Go 1.24 or newer and Make installed, run `make local` and open [the local editor](http://127.0.0.1:8766/). It rebuilds the editor and serves it on loopback without an account, database or environment settings. Stop it with Ctrl+C.
