@@ -1,7 +1,7 @@
 import { drawing, key, saveSnapshot } from "/assets/storage.js"
 import {
-  applyBend, borderPoint, controls, faceEachOther,
-  linkTouches, nearestBorders, randomBend, randomizeLink, relativeControl, resolvePoint, snapTarget
+  borderPoint, controls, faceEachOther,
+  linkTouches, nearestBorders, randomizeLink, relativeControl, resolvePoint, snapTarget
 } from './links.js'
 import { prepareSnapshot } from './snapshot.js'
 
@@ -364,8 +364,7 @@ function positionLinkTools() {
   position(linkTools, view.x + x * view.scale, view.y + y * view.scale)
 }
 
-function movedLinks() {
-  const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
+function movedLinks(ids = new Set(selected.map(shape => shape.id).filter(Boolean))) {
   return shapes.filter(link => link.type === 'link' && !link.manual && (ids.has(link.from.id) || ids.has(link.to.id)))
 }
 
@@ -938,16 +937,26 @@ remove.onclick = () => {
   save()
 }
 
-function moveEndpoint(point, dx, dy) {
-  const anchor = resolvePoint(shapes, point)
-  const x = anchor.x + dx
-  const y = anchor.y + dy
-  if (!point.id) return { x, y }
-  const shape = shapes.find(item => item.id === point.id)
-  const u = (x - shape.x) / shape.size
-  const v = (y - shape.y) / shape.size
-  if (u === 0.5 && v === 0.5) return point
-  return borderPoint(shape, u, v)
+function movingItems() {
+  const items = new Set(selected)
+  const ids = new Set()
+  for (const link of selected) {
+    if (link.type !== 'link') continue
+    if (link.from.id) ids.add(link.from.id)
+    if (link.to.id) ids.add(link.to.id)
+  }
+  if (ids.size) {
+    for (const shape of shapes) {
+      if (ids.has(shape.id)) items.add(shape)
+    }
+  }
+  for (const item of items) {
+    if (item.id) ids.add(item.id)
+  }
+  return {
+    items: [...items].map(item => ({ item, initial: { ...item } })),
+    links: movedLinks(ids).filter(link => !items.has(link))
+  }
 }
 
 function start(event, shape, resize) {
@@ -978,7 +987,9 @@ function start(event, shape, resize) {
   if (!pan && (selecting || !selected.includes(shape))) selected = shape ? [shape] : []
   board.classList.toggle('panning', pan)
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-    initial: pan ? {...view} : {...shape}, positions: selected.map(item => ({...item})),
+    initial: pan ? {...view} : {...shape},
+    positions: resize ? selected.map(item => ({...item})) : null,
+    movement: !pan && !resize && !selecting && shape ? movingItems() : null,
     initialShape: shape, selecting, resize, pan }
   if (event.button === 1) {
     drag.previousTool = document.querySelector('nav [aria-pressed="true"]').id
@@ -1080,35 +1091,20 @@ board.onpointermove = event => {
     const scale = 1 + 2 * (dx + dy) / ((width + height) * view.scale)
     resizeSelection(drag.resize, drag.positions, scale)
   } else {
-    const ids = new Set(selected.map(shape => shape.id).filter(Boolean))
-    selected.forEach((shape, index) => {
-      if (shape.type === 'link') return
-      shape.x = drag.positions[index].x + dx / view.scale
-      shape.y = drag.positions[index].y + dy / view.scale
-    })
-    updateMovedLinks()
-    // An endpoint on a moving figure already travels with that figure.
-    const move = point => ids.has(point.id) ? point : moveEndpoint(point, dx / view.scale, dy / view.scale)
-    selected.forEach((shape, index) => {
-      if (shape.type !== 'link') return
-      const initial = drag.positions[index]
-      if (ids.has(initial.from.id) && ids.has(initial.to.id)) return
-      const from = move(initial.from)
-      const to = move(initial.to)
-      const a = resolvePoint(shapes, from)
-      const b = resolvePoint(shapes, to)
-      if (Math.hypot(a.x - b.x, a.y - b.y) < 1 / view.scale) return
-      if (Math.hypot(dx, dy) <= 4 && !drag.bends) return
-      if (shape.variant === 'simple' || initial.manual) {
-        Object.assign(shape, { from, to, manual: true })
-        return
+    const x = dx / view.scale
+    const y = dy / view.scale
+    for (const { item, initial } of drag.movement.items) {
+      if (item.type === 'link') {
+        for (const key of ['from', 'to']) {
+          const point = initial[key]
+          if (!point.id) item[key] = { x: point.x + x, y: point.y + y }
+        }
+      } else {
+        item.x = initial.x + x
+        item.y = initial.y + y
       }
-      // Keep one random sample per curve throughout the drag.
-      drag.bends ||= new Map()
-      if (!drag.bends.has(shape)) drag.bends.set(shape, randomBend())
-      const moved = { from, to, manual: true }
-      if (applyBend(shapes, moved, drag.bends.get(shape))) Object.assign(shape, moved)
-    })
+    }
+    for (const link of drag.movement.links) faceEachOther(shapes, link.from, link.to, true)
   }
   render()
 }
