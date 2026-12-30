@@ -65,6 +65,13 @@ func (a *app) allowGrowth(w http.ResponseWriter, tx *sql.Tx, owner, growth int) 
 	return true
 }
 
+func (a *app) allowBoardFrame(w http.ResponseWriter) {
+	if a.embedOrigin != "" {
+		policy := w.Header().Get("Content-Security-Policy")
+		w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
+	}
+}
+
 func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 	path := strings.TrimPrefix(r.URL.Path, "/drawings")
 	if path == "" {
@@ -150,10 +157,7 @@ func (a *app) drawings(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	if r.URL.Query().Get("share") != "1" {
-		if a.embedOrigin != "" {
-			policy := w.Header().Get("Content-Security-Policy")
-			w.Header().Set("Content-Security-Policy", strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors "+a.embedOrigin, 1))
-		}
+		a.allowBoardFrame(w)
 		r.URL.Path = "/"
 		http.FileServer(http.FS(web.Site)).ServeHTTP(w, r)
 		return

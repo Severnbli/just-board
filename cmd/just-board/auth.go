@@ -87,8 +87,12 @@ func (a *app) allowEmail(tx *sql.Tx) bool {
 	return limit(tx, "outgoing-email", "", a.total, 0)
 }
 
-func cookie(w http.ResponseWriter, name, value string, seconds int) {
-	http.SetCookie(w, &http.Cookie{Name: "__Host-" + name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: seconds})
+func (a *app) cookie(w http.ResponseWriter, name, value string, seconds int) {
+	sameSite := http.SameSiteLaxMode
+	if name == "session" && a.embedOrigin != "" {
+		sameSite = http.SameSiteNoneMode
+	}
+	http.SetCookie(w, &http.Cookie{Name: "__Host-" + name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: sameSite, MaxAge: seconds})
 }
 
 func readCookie(r *http.Request, name string) string {
@@ -156,7 +160,7 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 		http.Error(w, "Email delivery failed. Try again later.", 503)
 		return
 	}
-	cookie(w, "challenge", id, 600)
+	a.cookie(w, "challenge", id, 600)
 	w.WriteHeader(204)
 }
 
@@ -210,8 +214,8 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 		w.WriteHeader(503)
 		return
 	}
-	cookie(w, "challenge", "", -1)
-	cookie(w, "session", session, lifetime)
+	a.cookie(w, "challenge", "", -1)
+	a.cookie(w, "session", session, lifetime)
 	w.WriteHeader(204)
 }
 
@@ -315,6 +319,12 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	u := a.session(r)
 	if u.id == 0 {
+		if r.Method == "GET" && r.Header.Get("Sec-Fetch-Dest") == "iframe" && a.embedOrigin != "" &&
+			strings.HasPrefix(path, "/drawings/") && nextPath(path) == path && r.URL.Query().Get("share") != "1" {
+			a.allowBoardFrame(w)
+			render(w, "embed", path)
+			return
+		}
 		if r.Method == "GET" && !strings.HasPrefix(path, "/assets/") && !strings.HasPrefix(path, "/api/") {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(nextPath(path)), 303)
 		} else {
@@ -340,7 +350,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(503)
 			return
 		}
-		cookie(w, "session", "", -1)
+		a.cookie(w, "session", "", -1)
 		http.Redirect(w, r, "/login", 303)
 		return
 	}

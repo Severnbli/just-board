@@ -1,3 +1,15 @@
+const openBoard = document.querySelector('#open-board')
+if (openBoard) {
+  openBoard.onclick = async () => {
+    try {
+      await document.requestStorageAccess?.()
+      location.reload()
+    } catch {
+      document.querySelector('[role=status]').textContent = 'Session access is blocked. Open the board in a new tab.'
+    }
+  }
+}
+
 const confirmDelete = document.querySelector('#confirm')
 for (const button of document.querySelectorAll('[data-delete]')) {
   button.onclick = () => {
