@@ -245,6 +245,14 @@
     color: #233344;
     user-select: text;
   }
+  #fillControls:not([hidden]) {
+    display: flex;
+    align-items: end;
+    gap: 6px;
+  }
+  #fillControls label { flex: 1; min-width: 0 }
+  #fillControls input { height: 36px; padding: 3px; cursor: pointer }
+  #fillControls button { height: 36px; padding: 0 8px; font-size: 13px }
   aside input:focus, aside textarea:focus, aside select:focus { outline: 2px solid #3658e4 }
   aside input[type="number"] { cursor: ew-resize; touch-action: none; appearance: textfield }
   aside input[type="number"]::-webkit-inner-spin-button { appearance: none }

@@ -32,7 +32,8 @@ func TestDrawingAccess(t *testing.T) {
 			t.Fatalf("got %d, want %d", w.Code, expected)
 		}
 	}
-	const input = `{"revision":0,"snapshot":[{"type":"circle","size":10}]}`
+	request(`{"revision":0,"snapshot":[{"type":"circle","size":10,"color":"red"}]}`, 400)
+	const input = `{"revision":0,"snapshot":[{"type":"circle","size":10,"color":"#12abEF"}]}`
 	request(input, 200)
 	request(input, 409)
 	request(`{"revision":1,"snapshot":[{"type":"link","variant":"simple","from":{"id":1},"to":{"id":2},"relativeControls":true}]}`, 400)

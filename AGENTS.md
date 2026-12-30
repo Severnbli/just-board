@@ -62,6 +62,7 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 - Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
+- Use Fill color to change all selected figures. Randomize assigns each figure a random fill. Default restores the original colors for each figure type.
 - The inspector edits title, font size, position and size. X and Y refer to the upper-left corner of a single shape or the center of the group bounds. X increases to the right and Y increases upward. Editing group width or height scales the group proportionally.
 - Drag a numeric field horizontally to adjust it. At a horizontal screen edge, drag vertically to continue. Each pixel changes the value by 1, or by 0.1 with Shift and 0.01 with Ctrl. Escape cancels the drag.
 - Editing fields capture keystrokes so typing shortcut letters stays local to the field.

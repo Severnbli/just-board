@@ -439,6 +439,30 @@ linkType.onkeydown = event => event.stopPropagation()
 const properties = document.querySelector('#properties')
 const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
 
+const fillControls = document.querySelector('#fillControls')
+const defaultColor = document.querySelector('#defaultColor')
+
+function fillColor(shape) {
+  if (/^#[0-9a-f]{6}$/i.test(shape.color)) return shape.color.toLowerCase()
+  return shape.type === 'circle' ? '#c9e6ff' : '#ffe2ac'
+}
+
+function setColors(colorFor) {
+  if (fillControls.hidden || !selected.length) return
+  for (const shape of selected) {
+    const color = colorFor()
+    if (color) shape.color = color
+    else delete shape.color
+  }
+  render()
+  save()
+}
+
+document.querySelector('#randomColor').onclick = () => {
+  setColors(() => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0'))
+}
+defaultColor.onclick = () => setColors(() => null)
+
 function fontSize(shape, field = 'title') {
   return shape[field + 'FontSize'] ?? shape.fontSize ?? Math.min(16, shape.size / 6)
 }
@@ -491,12 +515,18 @@ function renderInspector() {
   document.querySelector('#singleSize').hidden = group || !!links.length
   document.querySelector('#groupSize').hidden = !group || !!links.length
   inputs.title.closest('.textFields').hidden = !!links.length
+  fillControls.hidden = !!links.length
   if (links.length) {
     inputs.description.closest('.textFields').hidden = true
     inputs.roundness.parentElement.hidden = true
     figureName.textContent = figures.length ? 'Mixed' : links.length === 1 ? 'Link' : 'Links'
     return
   }
+  const color = fillColor(first)
+  inputs.color.value = color
+  fillControls.querySelector('span').textContent = figures.every(shape => fillColor(shape) === color) ?
+    'Fill color' : 'Fill color (Mixed)'
+  defaultColor.disabled = !figures.some(shape => shape.color)
   const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   showInput(inputs.size, first.size)
@@ -537,7 +567,7 @@ function applyProperty(input) {
   const name = input.name
   const value = input.valueAsNumber
   const figures = selected.filter(shape => shape.type !== 'link')
-  if (name === 'title' || name === 'description') {
+  if (name === 'color' || name === 'title' || name === 'description') {
     for (const shape of figures) shape[name] = input.value.trim()
   } else if (!Number.isFinite(value) || !input.validity.valid) {
     renderInspector()
@@ -680,6 +710,7 @@ properties.onlostpointercapture = event => {
 }
 
 properties.onkeydown = event => {
+  if (event.target.type === 'button') return
   event.stopPropagation()
   if (event.isComposing) return
   if (event.target === inputs.description && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) return
@@ -708,6 +739,14 @@ function render() {
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
     element.style.width = element.style.height = shape.size + 'px'
+    if (/^#[0-9a-f]{6}$/i.test(shape.color)) {
+      element.style.backgroundColor = shape.color
+      const [red, green, blue] = shape.color.slice(1).match(/../g).map(channel => parseInt(channel, 16))
+      const dark = red * 0.299 + green * 0.587 + blue * 0.114 < 128
+      element.style.color = dark ? 'white' : '#172033'
+      element.style.borderColor = dark ? '#dbe2ed' : '#536477'
+      if (shape.variant === 'note') element.style.backgroundImage = 'linear-gradient(currentColor, currentColor)'
+    }
     if (shape.roundness) element.style.borderRadius = shape.roundness / 2 + '%'
     if (shape.variant === 'note') {
       element.classList.add('note')

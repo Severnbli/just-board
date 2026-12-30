@@ -16,7 +16,7 @@ type point struct {
 	X, Y float64
 }
 type shape struct {
-	Type, Variant, Title, Description                         string
+	Type, Variant, Title, Description, Color                  string
 	ID                                                        int
 	X, Y, Size, Roundness, TitleFontSize, DescriptionFontSize float64
 	From, To, StartControl, EndControl                        *point
@@ -32,6 +32,17 @@ func bounded(values ...float64) bool {
 	return true
 }
 
+func validColor(color string) bool {
+	if color == "" {
+		return true
+	}
+	if len(color) != 7 || color[0] != '#' {
+		return false
+	}
+	_, err := strconv.ParseUint(color[1:], 16, 24)
+	return err == nil
+}
+
 func validSnapshot(shapes []shape) bool {
 	if shapes == nil || len(shapes) > 5000 {
 		return false
@@ -39,9 +50,15 @@ func validSnapshot(shapes []shape) bool {
 	ids := map[int]bool{}
 	for _, s := range shapes {
 		if s.Type == "link" {
+			if s.Color != "" {
+				return false
+			}
 			continue
 		}
 		if s.Type != "circle" && s.Type != "square" || s.Variant != "" && (s.Type != "square" || s.Variant != "note") {
+			return false
+		}
+		if !validColor(s.Color) {
 			return false
 		}
 		if !bounded(s.X, s.Y, s.Size, s.TitleFontSize, s.DescriptionFontSize) || s.Size <= 0 || s.Roundness < 0 || s.Roundness > 100 || s.TitleFontSize < 0 || s.DescriptionFontSize < 0 || len(s.Title) > 4096 || len(s.Description) > 65536 {
