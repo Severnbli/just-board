@@ -333,6 +333,7 @@ function titlePosition(link) {
 function renderLinkTitle(link) {
   const label = document.createElement('div')
   label.className = 'linkTitle'
+  label.dataset.color = itemColor(link)
   label.classList.toggle('selected', selected.includes(link))
   label.textContent = link.title
   label.style.fontSize = fontSize(link) + 'px'
@@ -387,7 +388,8 @@ function renderLinks() {
       outline.classList.add('linkOutline')
       line.append(outline)
     }
-    path.setAttribute('stroke', itemColor(link))
+    line.dataset.color = itemColor(link)
+    path.setAttribute('stroke', line.dataset.color)
     line.append(hit, path)
     line.onpointerdown = event => start(event, link, false)
     line.oncontextmenu = event => openMenu(event, link)
@@ -485,6 +487,49 @@ const inputs = Object.fromEntries([...properties.querySelectorAll('input, textar
 
 const fillControls = document.querySelector('#fillControls')
 const defaultColor = document.querySelector('#defaultColor')
+const pickColor = document.querySelector('#pickColor')
+const presets = document.querySelector('#colorPresets')
+for (const color of ['#ffffff', '#c9e6ff', '#b9ebd0', '#ffe2ac', '#ffb9b9', '#d4c2ff', '#51667f', '#19253d']) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.title = color
+  button.setAttribute('aria-label', color)
+  button.style.setProperty('--swatch', color)
+  button.onclick = () => setColors(() => color)
+  presets.append(button)
+}
+
+function sampling(active) {
+  board.classList.toggle('sampling', active)
+  pickColor.ariaPressed = String(active)
+}
+
+pickColor.onclick = async () => {
+  if (board.classList.contains('sampling')) {
+    sampling(false)
+    return
+  }
+  if (window.EyeDropper) {
+    try {
+      const { sRGBHex } = await new EyeDropper().open()
+      setColors(() => sRGBHex)
+      return
+    } catch (error) {
+      if (error.name === 'AbortError') return
+    }
+  }
+  sampling(true)
+}
+
+document.addEventListener('pointerdown', event => {
+  if (!board.classList.contains('sampling') || pickColor.contains(event.target)) return
+  sampling(false)
+  if (!board.contains(event.target)) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  const color = event.target.closest('[data-color]')?.dataset.color
+  if (color) setColors(() => color)
+}, true)
 
 function itemColor(shape) {
   if (/^#[0-9a-f]{6}$/i.test(shape.color)) return shape.color.toLowerCase()
@@ -562,8 +607,9 @@ function renderInspector() {
   const color = itemColor(selected[0])
   inputs.color.value = color
   const label = links.length ? 'Color' : 'Fill color'
-  fillControls.querySelector('span').textContent = selected.every(item => itemColor(item) === color) ?
-    label : label + ' (Mixed)'
+  const uniform = selected.every(item => itemColor(item) === color)
+  fillControls.querySelector('span').textContent = uniform ? label : label + ' (Mixed)'
+  for (const button of presets.children) button.ariaPressed = String(uniform && button.title === color)
   defaultColor.disabled = !selected.some(item => item.color)
   const title = selected[0].title || ''
   showInput(inputs.title, selected.every(item => (item.title || '') === title) ? title : undefined)
@@ -783,6 +829,7 @@ function render() {
     if (shape.type === 'link') continue
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
+    element.dataset.color = itemColor(shape)
     element.style.width = element.style.height = shape.size + 'px'
     if (/^#[0-9a-f]{6}$/i.test(shape.color)) {
       element.style.backgroundColor = shape.color
@@ -1238,22 +1285,18 @@ board.onpointerup = event => {
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
   if (drag.link) {
     board.onpointermove(event)
-    if (drag.key === 'titleOffset' && !drag.moved) {
-      if (lastClick?.shape === drag.link && event.timeStamp - lastClick.time < 500) {
-        lastClick = null
-        editText(event)
-      } else {
-        lastClick = { shape: drag.link, time: event.timeStamp }
-      }
-    } else lastClick = null
-    return
+    if (drag.key !== 'titleOffset' || drag.moved) {
+      lastClick = null
+      return
+    }
+  } else {
+    if (drag.selecting || (drag.initialShape?.type === 'link' && !drag.hold)) board.onpointermove(event)
+    if (drag.previousMode || drag.box || distance > 4 || !selected.length) {
+      lastClick = null
+      return
+    }
+    selected = [drag.initialShape]
   }
-  if (drag.selecting || (drag.initialShape?.type === 'link' && !drag.hold)) board.onpointermove(event)
-  if (drag.initialShape?.type === 'link' || drag.previousMode || drag.box || distance > 4 || !selected.length) {
-    lastClick = null
-    return
-  }
-  selected = [drag.initialShape]
   render()
   // Pointer capture and rendering replace the original click target.
   if (lastClick?.shape === selected[0] && event.timeStamp - lastClick.time < 500) {
@@ -1281,6 +1324,11 @@ const toolShortcuts = {
   KeyQ: 'select', KeyW: 'move', KeyE: 'pan'
 }
 document.addEventListener('keydown', event => {
+  if (board.classList.contains('sampling')) {
+    if (event.key === 'Escape') sampling(false)
+    event.stopPropagation()
+    return
+  }
   if (adjustment) {
     event.stopPropagation()
     if (event.key === 'Escape') finishAdjustment(true)

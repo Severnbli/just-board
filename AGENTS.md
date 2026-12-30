@@ -62,14 +62,14 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 - Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
-- Use Color to change figure fills and link strokes. Randomize assigns each selected item its own color. Default restores the original colors.
+- Use Color to change figure fills and link strokes. Choose a preset or click the color circle for a custom color. Use the pipette to sample a color. Where the browser lacks a screen picker, click a figure or link on the board to sample its color. Escape cancels sampling. Randomize assigns each selected item its own color. Reset restores the original colors.
 - The inspector edits title, font size, position and size. X and Y refer to the upper-left corner of a single shape or the center of the group bounds. X increases to the right and Y increases upward. Editing group width or height scales the group proportionally.
 - Drag a numeric field horizontally to adjust it. At a horizontal screen edge, drag vertically to continue. Each pixel changes the value by 1, or by 0.1 with Shift and 0.01 with Ctrl. Escape cancels the drag.
 - Editing fields capture keystrokes so typing shortcut letters stays local to the field.
 
 ## Links
 
-Edit a link title and font size in the inspector. In Move, drag the title to reposition it or double-click it to edit. The title keeps its offset from the line midpoint when the link moves or bends.
+Edit a link title and font size in the inspector. In Move, drag the title to reposition it. Double-click the line or its title to edit the title. The title keeps its offset from the line midpoint when the link moves or bends.
 
 Use Link type in the inspector to switch selected links between Simple and Curved. Mixed means the selected links have different types. The inspector shows only fields shared by all selected items. X and Y move the whole selection and refer to the center of the bounds for links and mixed selections. The endpoints stay in place. Switching to Curved generates a new bend for each converted link.
 
