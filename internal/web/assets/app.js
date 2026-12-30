@@ -616,6 +616,7 @@ properties.onkeydown = event => {
 function render() {
   focusAll.disabled = !shapes.length
   focusSelection.disabled = !selected.length
+  selectAll.disabled = !shapes.length
   copy.disabled = !selected.some(item => item.type !== 'link')
   bringToFront.disabled = sendToBack.disabled = copy.disabled
   remove.disabled = !selected.length
@@ -1126,7 +1127,8 @@ document.onkeydown = event => {
       activateMode('move')
     }
   }
-  else if (selected.length && (key === 'Delete' || key === 'Backspace')) remove.click()
+  else if (selected.length && (key === 'Delete' || key === 'Backspace' ||
+    (shortcut && !event.altKey && !event.shiftKey && code === 'KeyD'))) remove.click()
   else if (shortcut && code === 'KeyC' && selected.length) copy.click()
   else if (shortcut && code === 'KeyV' && clipboard) {
     menu.hidden = true
