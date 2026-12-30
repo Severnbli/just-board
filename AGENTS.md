@@ -51,7 +51,7 @@ In Move, Select or Pan, Ctrl+left-click a shape to toggle it in the selection. S
 
 Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
-While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels, converted to board units at the current zoom.
+While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
 
 Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or left-drag a box around shapes. The box selects any shape whose bounds it touches. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
 

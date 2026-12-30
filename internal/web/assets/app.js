@@ -498,6 +498,16 @@ function renderInspector() {
 
 function resizeSelection(bounds, positions, scale) {
   boardCore.resize(bounds, positions, selected, scale)
+  selected.forEach((shape, index) => {
+    const original = positions[index]
+    const ratio = shape.size / original.size
+    for (const field of ['title', 'description']) {
+      if (field === 'description' && shape.variant !== 'note') continue
+      const key = field + 'FontSize'
+      if (ratio === 1 && !Object.hasOwn(original, key)) delete shape[key]
+      else shape[key] = fontSize(original, field) * ratio
+    }
+  })
 }
 
 function applyProperty(input) {
@@ -522,7 +532,7 @@ function applyProperty(input) {
       updateMovedLinks()
     } else {
       const extent = name === 'height' ? bounds.height : bounds.width
-      resizeSelection(bounds, selected, value / extent)
+      resizeSelection(bounds, selected.map(shape => ({ ...shape })), value / extent)
     }
   }
   render()
@@ -599,12 +609,17 @@ document.addEventListener('mouseup', event => {
 })
 
 function finishAdjustment(cancel) {
-  const { input, id, originals, links, moved } = adjustment
+  const { input, id, originals, links, moved, extent } = adjustment
   adjustment = null
   document.body.classList.remove('adjusting')
   if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   if (cancel && moved) {
     selected.forEach((shape, index) => {
+      if (extent) {
+        for (const key of ['titleFontSize', 'descriptionFontSize']) {
+          if (!Object.hasOwn(originals[index], key)) delete shape[key]
+        }
+      }
       if (!Object.hasOwn(originals[index], input.name)) delete shape[input.name]
       Object.assign(shape, originals[index])
     })
@@ -747,12 +762,17 @@ board.addEventListener('pointerdown', event => {
   event.preventDefault()
   event.stopPropagation()
   placingWithRightButton = event.button === 2
-  const size = preview.offsetWidth / view.scale
+  const screenSize = preview.offsetWidth
+  const size = screenSize / view.scale
+  const titleFontSize = fontSize({ size: screenSize }) / view.scale
   const type = preview.classList.contains('circle') ? 'circle' : 'square'
   const x = (event.clientX - view.x) / view.scale - size / 2
   const y = (event.clientY - view.y) / view.scale - size / 2
-  selected = [{ type, size, x, y }]
-  if (preview.classList.contains('note')) selected[0].variant = 'note'
+  selected = [{ type, size, x, y, titleFontSize }]
+  if (preview.classList.contains('note')) {
+    selected[0].variant = 'note'
+    selected[0].descriptionFontSize = titleFontSize
+  }
   shapes.push(...selected)
   lastClick = null
   activateMode('move')
