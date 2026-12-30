@@ -15,7 +15,7 @@ func testApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return &app{db: db, settings: settings{origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
+	return &app{db: db, settings: settings{siteKey: "test-site", origin: "https://example.org", digestKey: "test"}, verify: func(token string) bool { return token == "valid" }}
 }
 
 func post(a *app, path string, data url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
@@ -31,10 +31,33 @@ func post(a *app, path string, data url.Values, cookie *http.Cookie) *httptest.R
 }
 
 func TestLogin(t *testing.T) {
+	t.Run("enabled", func(t *testing.T) { checkLogin(t, true) })
+	t.Run("disabled", func(t *testing.T) { checkLogin(t, false) })
+}
+
+func checkLogin(t *testing.T, enabled bool) {
 	a := testApp(t)
 	var code string
 	a.send = func(to, subject, body string) error { code = body[:6]; return nil }
 	data := url.Values{"email": {"a@example.org"}, "token": {"valid"}}
+	if !enabled {
+		a.siteKey = ""
+		a.verify = nil
+	}
+	page := httptest.NewRecorder()
+	a.ServeHTTP(page, httptest.NewRequest("GET", "/login", nil))
+	for _, content := range []string{page.Body.String(), page.Header().Get("Content-Security-Policy")} {
+		if strings.Contains(content, "challenges.cloudflare.com") != enabled {
+			t.Fatal("unexpected Cloudflare access")
+		}
+	}
+	if enabled {
+		if post(a, "/auth/code", url.Values{"email": {"a@example.org"}}, nil).Code != 400 {
+			t.Fatal("accepted missing token")
+		}
+	} else {
+		data.Del("token")
+	}
 	result := post(a, "/auth/code", data, nil)
 	if result.Code != 204 {
 		t.Fatal(result.Code)

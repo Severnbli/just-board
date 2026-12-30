@@ -8,9 +8,9 @@ Keep private deployment details out of tracked files, Git history, PRs, issues a
 
 # Branches and releases
 
-Work on `dev` and commit changes there. When the user requests a release, push `dev` and open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
+Create a feature branch from `dev` for each change. Commit on the feature branch, push it and open a pull request targeting `dev`. Never commit directly to `dev` or `main`. When the user requests a release, open a pull request from `dev` into `main`. If a pull request for those branches is already open, use it.
 
-Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against `main`. Remove the prompts before submitting.
+Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when creating or updating a PR. Keep the title and description current with the full diff against the target branch. Remove the prompts before submitting.
 
 # Verification
 

@@ -98,7 +98,7 @@ func readCookie(r *http.Request, name string) string {
 func (a *app) issue(w http.ResponseWriter, r *http.Request, ip string) {
 	email := emailAddress(r.PostForm.Get("email"))
 	challenge := r.PostForm.Get("token")
-	if email == "" || challenge == "" || !a.verify(challenge) {
+	if email == "" || (a.siteKey != "" && (challenge == "" || !a.verify(challenge))) {
 		http.Error(w, "Check your email and try the challenge again", 400)
 		return
 	}
@@ -218,7 +218,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "same-origin")
 	policy := "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'"
 	path := r.URL.Path
-	if path == "/login" {
+	if path == "/login" && a.siteKey != "" {
 		policy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
 	}
 	w.Header().Set("Content-Security-Policy", policy)
