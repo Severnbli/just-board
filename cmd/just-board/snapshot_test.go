@@ -36,6 +36,7 @@ func TestDrawingAccess(t *testing.T) {
 	request(input, 200)
 	request(input, 409)
 	request(`{"revision":1,"snapshot":[{"type":"link","variant":"simple","from":{"id":1},"to":{"id":2},"relativeControls":true}]}`, 400)
+	request(`{"revision":1,"snapshot":[{"type":"circle","size":10,"id":1},{"type":"link","variant":"simple","from":{"id":1},"to":{"x":12,"y":4},"relativeControls":true},{"type":"link","variant":"curved","from":{"x":20},"to":{"y":30},"startControl":{"x":0.3},"endControl":{"x":0.3},"relativeControls":true}]}`, 200)
 	if _, err = a.db.Exec("DELETE FROM memberships"); err != nil {
 		t.Fatal(err)
 	}

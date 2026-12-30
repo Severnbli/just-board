@@ -70,7 +70,7 @@ func validSnapshot(shapes []shape) bool {
 				return false
 			}
 		}
-		if !ids[s.From.ID] || !ids[s.To.ID] {
+		if s.From.ID != 0 && !ids[s.From.ID] || s.To.ID != 0 && !ids[s.To.ID] {
 			return false
 		}
 	}

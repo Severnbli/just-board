@@ -161,8 +161,9 @@
   }
   .connector path { pointer-events: stroke; cursor: move }
   .connector.selected { outline: none; stroke: #3658e4; stroke-width: 5 }
-  main.linking .shape { cursor: crosshair }
+  main.linking, main.linking .shape, main.linking .connector path { cursor: crosshair }
   #linkTools {
+    display: none;
     position: absolute;
     transform: translate(-50%, calc(-100% - 12px));
     padding: 3px;
@@ -171,7 +172,7 @@
     border-radius: 10px;
     box-shadow: var(--shadow);
   }
-  #linkTools:not([hidden]) { display: flex }
+  #linkTools:not([hidden]):has(button:not([hidden])) { display: flex }
   #linkTools button { padding: 7px; cursor: pointer }
   .endpoint {
     position: absolute;

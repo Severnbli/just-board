@@ -42,7 +42,7 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 | --- | --- | --- |
 | 1 | Circle | Place a circle centered on the pointer. |
 | 2 | Square | Place a square centered on the pointer. |
-| 3 | Link | Click two figures to connect them. |
+| 3 | Link | Click two points to place a link. |
 | Q | Select | Click a shape or drag a selection box. |
 | W | Move | Drag a shape, selection or link. |
 | E | Pan | Drag the board. |
@@ -70,7 +70,7 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 
 Select a link and change Type in the inspector to switch between Simple and Curved. The endpoints stay in place. Switching to Curved generates a new bend.
 
-Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their borders along the line between their centers. Simple stays straight. Curved starts with a random bend. In Move, drag either link to slide both endpoints along their borders. An automatic Curved link randomizes once on its first drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Select the link and drag either white endpoint with a blue border along a border or onto another figure. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. Automatic links follow the direction between figure centers as a figure moves. Dragging a link, endpoint or control point switches the link to manual placement. Both endpoints then stay at their chosen spots on the figures and the bend keeps its relative shape as figures move. Select a link and click the reset arrow for Simple or the die for Curved to restore automatic placement and reconnect the nearest borders. The die also randomizes the bend. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link.
+Right-click Link in the toolbar to choose Simple or Curved. Simple is the default. The icon shows which variant the 3 shortcut activates. Click two figures to connect their borders along the line between their centers. Click empty space to place a free endpoint. Either or both ends can be free. Simple stays straight. Curved starts with a random bend. In Move, drag a link to slide attached ends along their borders and move free ends with the pointer. An automatic Curved link randomizes once on its first drag. Randomized curves meet each figure at an angle of at least 30° to its surface. Drag either white endpoint onto a figure or within 16 screen pixels of its border to snap it to the border. Drag farther away to detach it. Drag either orange control point to bend the link. The bend scales and turns as the endpoints move. Automatic links follow the direction between figure centers as a figure moves. Dragging a link, endpoint or control point switches the link to manual placement. Attached ends stay at their chosen spots on the figures, free ends stay at their board coordinates and the bend keeps its relative shape as figures move. Select a link and click the reset arrow for Simple or the die for Curved to restore automatic placement and reconnect the nearest borders. With one free end, reset moves the attached end to the nearest border point. The die also randomizes the bend. A fully free Simple link has no reset button. Click the line and press Delete to remove it, or press Escape to cancel linking. Copy both shapes together to copy their link. Copy a link by itself to paste it with two free ends.
 
 ## View and focus
 
@@ -88,6 +88,6 @@ Select All or Ctrl+A selects every figure and switches to Move. Deselect All or 
 
 - Right-click a figure and choose Bring to Front (Ctrl+F) or Send to Back (Ctrl+B). The shortcuts also work with the menu closed. Selected figures move together and keep their relative order. Links always appear below every figure.
 - Right-click a selected item to keep the selection, another item to select it alone, or empty space to clear the selection.
-- Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied shape on the right-click point.
+- Keyboard paste offsets the copy by 24 screen pixels down and right. Menu paste centers the first copied item on the right-click point.
 - Backspace also deletes the selection. Deleting a figure removes its attached links.
 - Ctrl and Command both work for keyboard shortcuts handled by the editor. Escape closes the menu.

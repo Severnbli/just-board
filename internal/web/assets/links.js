@@ -35,36 +35,63 @@ export function resolvePoint(shapes, point) {
 
 export function faceEachOther(shapes, from, to, reconnect = false) {
   for (const [anchor, other] of [[from, to], [to, from]]) {
-    if (!anchor.id || (!other.id && !reconnect)) continue
+    if (!anchor.id || !other.id) continue
     if (!reconnect && Math.hypot(anchor.x - 0.5, anchor.y - 0.5) > 0.05) continue
     const shape = shapes.find(item => item.id === anchor.id)
-    const target = other.id ? shapes.find(item => item.id === other.id) : other
-    const radius = (target.size || 0) / 2
+    const target = shapes.find(item => item.id === other.id)
+    const radius = target.size / 2
     const x = (target.x + radius - shape.x) / shape.size
     const y = (target.y + radius - shape.y) / shape.size
     Object.assign(anchor, borderPoint(shape, x, y))
   }
 }
 
+function closest(shape, target) {
+  const x = (target.x - shape.x) / shape.size
+  const y = (target.y - shape.y) / shape.size
+  const radius = cornerRadius(shape)
+  if (radius) {
+    const offset = cornerOffset(shape, x, y)
+    const distance = Math.hypot(offset.x, offset.y)
+    if (!distance) return borderPoint(shape, x, y)
+    const scale = radius / distance - 1
+    return { id: shape.id, x: x + offset.x * scale, y: y + offset.y * scale }
+  }
+  return { id: shape.id, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
+}
+
+// Prefer the topmost figure under the pointer, then the nearest visible border.
+export function snapTarget(shapes, point, range) {
+  let nearest
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const shape = shapes[i]
+    if (shape.type === 'link') continue
+    const x = (point.x - shape.x) / shape.size
+    const y = (point.y - shape.y) / shape.size
+    const offset = cornerOffset(shape, x, y)
+    const distance = (Math.hypot(offset.x, offset.y) - cornerRadius(shape)) * shape.size
+    if (distance <= 0) return { shape, point: { x, y } }
+    // Allow for rounding when converting the normalized border distance back to pixels.
+    if (distance <= range + 1e-9 && (!nearest || distance < nearest.distance)) {
+      nearest = { shape, point: closest(shape, point), distance }
+    }
+  }
+  return nearest
+}
+
 export function nearestBorders(shapes, from, to) {
-  if (!from.id || !to.id || from.id === to.id) return
+  if (!from.id || !to.id) {
+    const attached = from.id ? from : to
+    if (attached.id) {
+      const shape = shapes.find(item => item.id === attached.id)
+      Object.assign(attached, closest(shape, from.id ? to : from))
+    }
+    return
+  }
+  if (from.id === to.id) return
   const first = shapes.find(shape => shape.id === from.id)
   const second = shapes.find(shape => shape.id === to.id)
   const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 })
-  const closest = (shape, target) => {
-    const x = (target.x - shape.x) / shape.size
-    const y = (target.y - shape.y) / shape.size
-    const radius = cornerRadius(shape)
-    if (radius) {
-      const offset = cornerOffset(shape, x, y)
-      const distance = Math.hypot(offset.x, offset.y)
-      if (!distance) return borderPoint(shape, x, y)
-      const scale = radius / distance - 1
-      return { id: shape.id, x: x + offset.x * scale, y: y + offset.y * scale }
-    }
-    return { id: shape.id, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
-  }
-
   if (first.type === 'square' && second.type === 'square') {
     // Use the middle of the shared span when parallel edges face each other.
     const target = {}

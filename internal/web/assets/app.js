@@ -1,7 +1,7 @@
 import { drawing, key, saveSnapshot } from "/assets/storage.js"
 import {
-  applyBend, borderPoint, controls, cornerOffset, cornerRadius, faceEachOther,
-  nearestBorders, randomBend, randomizeLink, relativeControl, resolvePoint
+  applyBend, borderPoint, controls, faceEachOther,
+  nearestBorders, randomBend, randomizeLink, relativeControl, resolvePoint, snapTarget
 } from './links.js'
 import { prepareSnapshot } from './snapshot.js'
 
@@ -278,37 +278,29 @@ function activateMode(id) {
 
 for (const button of modes) button.onclick = () => activateMode(button.id)
 
-function pointAt(event, fallback) {
-  const x = (event.clientX - view.x) / view.scale
-  const y = (event.clientY - view.y) / view.scale
-  for (const shape of shapes.slice().reverse()) {
-    if (shape.type === 'link') continue
-    const u = (x - shape.x) / shape.size
-    const v = (y - shape.y) / shape.size
-    if (u < 0 || u > 1 || v < 0 || v > 1) continue
-    const offset = cornerOffset(shape, u, v)
-    if (Math.hypot(offset.x, offset.y) > cornerRadius(shape)) continue
-    shape.id ||= nextId++
-    return { id: shape.id, x: u, y: v }
+function pointAt(event) {
+  const position = {
+    x: (event.clientX - view.x) / view.scale,
+    y: (event.clientY - view.y) / view.scale
   }
-  if (fallback) {
-    const shape = shapes.find(item => item.id === fallback)
-    return { id: fallback, x: (x - shape.x) / shape.size, y: (y - shape.y) / shape.size }
-  }
-  return null
+  const target = snapTarget(shapes, position, 16 / view.scale)
+  if (!target) return position
+  const { shape, point } = target
+  shape.id ||= nextId++
+  return { ...point, id: shape.id }
 }
 
 function connect(event) {
   const point = pointAt(event)
-  if (!point) return
   if (!pendingPoint) {
     pendingPoint = point
     render()
     return
   }
-  if (pendingPoint.id === point.id) return
+  if (point.id && pendingPoint.id === point.id) return
   const from = { ...pendingPoint }
-  faceEachOther(shapes, from, point, true)
+  if (from.id && point.id) faceEachOther(shapes, from, point, true)
+  else nearestBorders(shapes, from, point)
   const first = resolvePoint(shapes, from)
   const second = resolvePoint(shapes, point)
   if (Math.hypot(first.x - second.x, first.y - second.y) < 1 / view.scale) return
@@ -358,7 +350,7 @@ function positionLinkTools() {
 
   const from = resolvePoint(shapes, link.from)
   const to = resolvePoint(shapes, link.to)
-  resetCurve.hidden = link.variant !== 'simple'
+  resetCurve.hidden = (!link.from.id && !link.to.id) || link.variant !== 'simple'
   randomCurve.hidden = link.variant === 'simple'
   if (link.variant === 'simple') {
     position(linkTools, view.x + (from.x + to.x) * view.scale / 2,
@@ -385,7 +377,7 @@ linkTools.onpointerdown = event => event.stopPropagation()
 linkTools.onclick = () => {
   if (drag || preview || linkTools.hidden) return
   const [link] = selected
-  delete link.manual
+  if (link.from.id && link.to.id) delete link.manual
   nearestBorders(shapes, link.from, link.to)
   randomizeLink(shapes, link)
   render()
@@ -666,8 +658,8 @@ function render() {
   focusAll.disabled = !shapes.length
   focusSelection.disabled = !selected.length
   selectAll.disabled = !shapes.length
-  copy.disabled = !selected.some(item => item.type !== 'link')
-  bringToFront.disabled = sendToBack.disabled = copy.disabled
+  copy.disabled = !selected.length
+  bringToFront.disabled = sendToBack.disabled = !selected.some(item => item.type !== 'link')
   deselectAll.disabled = remove.disabled = !selected.length
   renderInspector()
   scene.replaceChildren()
@@ -882,29 +874,36 @@ sendToBack.onclick = () => moveLayers(false)
 copy.onclick = () => {
   const selection = new Set(selected)
   const figures = shapes.filter(shape => shape.type !== 'link' && selection.has(shape))
-  if (!figures.length) return
-  const ids = new Set(figures.map(shape => shape.id))
-  const links = shapes.filter(shape => shape.type === 'link' && ids.has(shape.from.id) && ids.has(shape.to.id))
+  if (!selected.length) return
+  const ids = new Set(figures.map(shape => shape.id).filter(Boolean))
+  const links = shapes.filter(shape => shape.type === 'link' &&
+    (selection.has(shape) || ids.has(shape.from.id) && ids.has(shape.to.id)))
+  const copyPoint = point => ids.has(point.id) ? point : resolvePoint(shapes, point)
   clipboard = {
-    anchor: figures.indexOf(selected[0]),
-    items: [...figures, ...links].map(shape => ({ ...shape }))
+    anchor: figures.length ? figures.indexOf(selected[0]) : links.indexOf(selected[0]),
+    items: structuredClone([...figures, ...links.map(link => ({
+      ...link, from: copyPoint(link.from), to: copyPoint(link.to)
+    }))])
   }
   paste.disabled = false
   menu.hidden = true
 }
 paste.onclick = () => {
   const first = clipboard.items[clipboard.anchor]
-  const dx = menu.hidden ? 24 / view.scale :
-    (menuPoint.x - view.x) / view.scale - first.size / 2 - first.x
-  const dy = menu.hidden ? 24 / view.scale :
-    (menuPoint.y - view.y) / view.scale - first.size / 2 - first.y
+  const center = first.type === 'link' ?
+    { x: (first.from.x + first.to.x) / 2, y: (first.from.y + first.to.y) / 2 } :
+    { x: first.x + first.size / 2, y: first.y + first.size / 2 }
+  const dx = menu.hidden ? 24 / view.scale : (menuPoint.x - view.x) / view.scale - center.x
+  const dy = menu.hidden ? 24 / view.scale : (menuPoint.y - view.y) / view.scale - center.y
   const ids = new Map()
+  const pastePoint = point => point.id ? { ...point, id: ids.get(point.id) } :
+    { x: point.x + dx, y: point.y + dy }
   const pasted = clipboard.items.map(shape => {
     if (shape.type === 'link') {
       return {
         ...shape,
-        from: { ...shape.from, id: ids.get(shape.from.id) },
-        to: { ...shape.to, id: ids.get(shape.to.id) }
+        from: pastePoint(shape.from),
+        to: pastePoint(shape.to)
       }
     }
     const id = nextId++
@@ -912,7 +911,7 @@ paste.onclick = () => {
     return { ...shape, id, x: shape.x + dx, y: shape.y + dy }
   })
   shapes.push(...pasted)
-  selected = pasted.filter(shape => shape.type !== 'link')
+  selected = pasted.filter(shape => (shape.type === 'link') === (first.type === 'link'))
   selected.unshift(...selected.splice(clipboard.anchor, 1))
   copy.click()
   render()
@@ -1018,8 +1017,7 @@ board.onpointermove = event => {
         render()
         return
       }
-      const point = pointAt(event, drag.link[drag.key].id)
-      if (!point) return
+      const point = pointAt(event)
       const other = resolvePoint(shapes, drag.link[drag.key === 'from' ? 'to' : 'from'])
       const target = resolvePoint(shapes, point)
       if (Math.hypot(target.x - other.x, target.y - other.y) < 1 / view.scale) return
