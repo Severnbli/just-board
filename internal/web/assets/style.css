@@ -30,7 +30,7 @@
   }
   #historyTools { left: 16px; transform: none; align-items: center }
 
-  #historyTools button { display: flex; padding: 10px }
+  #historyTools > button { display: flex; padding: 10px }
   button {
     display: flex;
     align-items: center;
@@ -352,20 +352,19 @@
     position-try-fallbacks: flip-block;
   }
   #boardMenu > * {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    align-items: center;
+    gap: 10px;
     width: 100%;
-    justify-content: start;
+    text-align: left;
+    line-height: 20px;
     border: 0;
     font-weight: 600;
     padding: 10px 14px;
   }
   #historyTools .brand { display: flex; padding: 6px; font-weight: 700 }
   #historyTools .brand:disabled { opacity: 1 }
-  #historyTools .brand:enabled::after {
-    content: "";
-    border: 4px solid transparent;
-    border-top-color: currentColor;
-    border-bottom: 0;
-  }
   #sharing { user-select: text }
   #coordinates { font-variant-numeric: tabular-nums; white-space: pre }
   output { display: block; overflow-wrap: anywhere }
