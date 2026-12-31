@@ -80,7 +80,8 @@
   #link[data-variant="curved"] .simple,
   #linkTools button[hidden] { display: none }
 
-  button i { width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 3px }
+  button i, .shape { --outline-width: 2px }
+  button i { width: 14px; height: 14px; border: var(--outline-width) solid currentColor; border-radius: 3px }
   #circle i, .circle { border-radius: 50% }
   menu {
     position: fixed;
@@ -94,7 +95,7 @@
   }
   menu[id$="Variants"] button { justify-content: flex-start }
   button[data-variant="note"] i {
-    background: linear-gradient(currentColor, currentColor) 0 30% / 100% 2px no-repeat;
+    background: linear-gradient(currentColor, currentColor) 0 30% / 100% var(--outline-width) no-repeat;
   }
   menu button { width: 100%; justify-content: space-between }
   menu button:disabled, menu hr:not(:has(+ button:enabled, + #copy + #paste:enabled)) { display: none }
@@ -104,7 +105,7 @@
     position: absolute;
     box-sizing: border-box;
     background: #c9e6ff;
-    border: 2px solid #3676bf;
+    border: var(--outline-width) solid #3676bf;
     cursor: move;
     display: grid;
     place-items: center;
@@ -142,7 +143,7 @@
   .note {
     grid-template-rows: 30% 70%;
     background-image: linear-gradient(#b77824, #b77824);
-    background-size: 100% 1px;
+    background-size: 100% var(--outline-width);
     background-position: 0 30%;
     background-repeat: no-repeat;
   }

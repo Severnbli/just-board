@@ -939,18 +939,23 @@ document.addEventListener('pointerdown', event => {
 }, true)
 
 for (const type of ['circle', 'square']) {
-  document.querySelector('#' + type).onclick = () => {
-    if (drag) return
-    document.querySelector('#titleInput')?.blur()
-    activateMode('move')
-    preview = document.createElement('div')
-    preview.className = 'shape preview ' + type
-    if (type === 'square' && squareButton.dataset.variant === 'note') preview.classList.add('note')
-    const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
-    preview.style.width = preview.style.height = size + 'px'
-    position(preview, cursor.x, cursor.y)
-    board.append(preview)
-  }
+  document.getElementById(type).onclick = () => startShape(type, { x: innerWidth / 2, y: innerHeight / 2 })
+}
+
+function startShape(type, point) {
+  if (drag) return
+  document.querySelector('#titleInput')?.blur()
+  const note = type === 'square' && squareButton.dataset.variant === 'note'
+  const screenSize = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
+  if (point) return placeShape(type, note, screenSize, point)
+
+  activateMode('move')
+  preview = document.createElement('div')
+  preview.className = 'shape preview ' + type
+  if (note) preview.classList.add('note')
+  preview.style.width = preview.style.height = screenSize + 'px'
+  position(preview, cursor.x, cursor.y)
+  board.append(preview)
 }
 
 board.addEventListener('pointerdown', event => {
@@ -958,14 +963,17 @@ board.addEventListener('pointerdown', event => {
   event.preventDefault()
   event.stopPropagation()
   placingWithRightButton = event.button === 2
-  const screenSize = preview.offsetWidth
+  const type = preview.classList.contains('circle') ? 'circle' : 'square'
+  placeShape(type, preview.classList.contains('note'), preview.offsetWidth, cursor)
+}, true)
+
+function placeShape(type, note, screenSize, point) {
   const size = screenSize / view.scale
   const titleFontSize = fontSize({ size: screenSize }) / view.scale
-  const type = preview.classList.contains('circle') ? 'circle' : 'square'
-  const x = (event.clientX - view.x) / view.scale - size / 2
-  const y = (event.clientY - view.y) / view.scale - size / 2
+  const x = (point.x - view.x) / view.scale - size / 2
+  const y = (point.y - view.y) / view.scale - size / 2
   selected = [{ type, size, x, y, titleFontSize }]
-  if (preview.classList.contains('note')) {
+  if (note) {
     selected[0].variant = 'note'
     selected[0].descriptionFontSize = titleFontSize
   }
@@ -973,7 +981,7 @@ board.addEventListener('pointerdown', event => {
   lastClick = null
   activateMode('move')
   save()
-}, true)
+}
 
 board.addEventListener('contextmenu', event => {
   if (!placingWithRightButton) return
@@ -1384,7 +1392,10 @@ document.onkeydown = event => {
   else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, code)) {
     if (code.startsWith('Numpad') && key !== code.slice(-1)) return
     menu.hidden = true
-    if (!event.repeat) document.getElementById(toolShortcuts[code]).click()
+    if (event.repeat) return
+    const tool = toolShortcuts[code]
+    if (tool === 'circle' || tool === 'square') startShape(tool)
+    else document.getElementById(tool).click()
   }
   else if (key === 'Escape') {
     if ([...variantMenus].some(options => !options.hidden)) {
@@ -1441,7 +1452,7 @@ if (viewer) {
 }
 const tool = viewer ? 'pan' : savedTools?.tool
 if (tool === 'circle' || tool === 'square') {
-  document.getElementById(tool).click()
+  startShape(tool)
 } else if (Array.from(modes).some(button => button.id === tool)) {
   activateMode(tool)
 } else {
