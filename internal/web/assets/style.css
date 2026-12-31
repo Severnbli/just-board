@@ -398,7 +398,27 @@
     #zoom { min-width: 52px; padding-inline: 2px }
     #zoom svg { display: none }
     footer { left: 8px; bottom: 8px; max-width: calc(100vw - 140px) }
-    aside { top: 72px; max-height: calc(100dvh - 148px) }
+    aside {
+      top: 64px;
+      right: 8px;
+      width: 176px;
+      max-height: calc(100dvh - 132px);
+      padding: 9px;
+      border-radius: 12px;
+    }
+    aside header { padding-bottom: 6px }
+    aside label:not([hidden]) { margin-top: 6px; font-size: 12px }
+    aside input, aside textarea, aside select { margin-top: 2px; padding: 5px 6px }
+    aside .textFields:not([hidden]) { grid-template-columns: minmax(0, 1fr) 56px; gap: 6px }
+    aside .pair { gap: 6px }
+    #fillControls:not([hidden]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 6px;
+    }
+    #fillControls input, #fillControls > button { height: 32px }
+    #fillControls input, #pickColor { width: 32px; justify-self: center }
+    #colorPresets { gap: 5px }
   }
   @media (max-width: 440px) {
     #historyTools { flex-direction: column }
@@ -406,15 +426,9 @@
     nav kbd { display: none }
     .toolsDivider, nav[aria-label="Just Board tools"] > button[aria-haspopup=true]::after { display: none }
     nav[aria-label="Just Board tools"] > button { padding-block: 8px }
-    aside { max-width: calc(100vw - 80px) }
   }
   @media (max-width: 480px) {
-    #fillControls:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-    #fillControls input, #pickColor { width: 36px; justify-self: center }
-    #colorPresets { grid-template-columns: repeat(4, 1fr) }
-    aside { right: 8px; padding: 10px }
     footer { font-size: 12px }
-    aside .textFields:not([hidden]) { grid-template-columns: 1fr }
     aside input, aside textarea, aside select { font-size: 16px }
     #coordinates { white-space: pre-wrap; overflow-wrap: anywhere }
   }
