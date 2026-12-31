@@ -212,3 +212,40 @@ func TestInvitationResend(t *testing.T) {
 		t.Fatal("shared mail quota was bypassed")
 	}
 }
+
+func TestVerifyEmbed(t *testing.T) {
+	a := testApp(t)
+	const path = "/verify-embed"
+	const value = "existing-session"
+	_, err := a.db.Exec(`INSERT INTO accounts(email,nickname) VALUES('owner@example.org','Owner');
+		INSERT INTO sessions VALUES(?,1,?)`, hash(value), time.Now().Unix()+600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie := &http.Cookie{Name: "__Host-session", Value: value}
+	if post(a, path, nil, cookie).Code != 404 {
+		t.Fatal("verification available with embedding disabled")
+	}
+	a.embedOrigin = "https://wiki.example.org"
+	page := httptest.NewRequest("GET", path, nil)
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, page)
+	if w.Code != 303 || w.Header().Get("Location") != "/login?next=%2Fverify-embed" {
+		t.Fatal("missing sign-in redirect")
+	}
+	page.AddCookie(cookie)
+	w = httptest.NewRecorder()
+	a.ServeHTTP(w, page)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Verify embed") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Fatal("missing first-party confirmation")
+	}
+	if post(a, path, nil, cookie).Code != 403 {
+		t.Fatal("verification accepted without CSRF")
+	}
+	form := url.Values{"csrf": {a.session(page).csrf}}
+	result := post(a, path, form, cookie)
+	cookies := result.Result().Cookies()
+	if result.Code != 200 || len(cookies) != 1 || cookies[0].Value != value || cookies[0].SameSite != http.SameSiteNoneMode || cookies[0].MaxAge <= 0 || cookies[0].MaxAge > 600 {
+		t.Fatal("verification did not refresh the existing session")
+	}
+}

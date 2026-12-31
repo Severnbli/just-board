@@ -94,3 +94,25 @@ article h3 { margin: 0 auto 0 0 }
 .edit form { margin: 0 }
 .edit label { flex-basis: 100% }
 #confirm h2 { margin: 0; padding: 0; border: 0 }
+
+body:has(#embed) {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #f9fafc radial-gradient(circle, #cbd2df .9px, transparent 1px) 0 0 / 20px 20px;
+}
+main:has(#embed) { max-width: 380px; padding: 14px }
+main:has(#embed) header { display: none }
+#embed { text-align: center }
+#embed::before {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  background: url("/assets/icon-96.png") center / contain no-repeat;
+}
+#embed h1 { margin-bottom: 8px; font-size: 22px }
+#embed button { width: 100%; margin-top: 6px }
+#embed button[hidden] { display: none }
+#embed .notice:empty { display: none }

@@ -219,7 +219,7 @@ func (a *app) redeem(w http.ResponseWriter, r *http.Request, ip string) {
 	w.WriteHeader(204)
 }
 
-var destination = regexp.MustCompile("^/(?:boards(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account)$")
+var destination = regexp.MustCompile("^/(?:boards(?:/(?:[0-9]+|[a-f0-9]{64}))?|invitations/[a-f0-9]+|account|verify-embed)$")
 
 func nextPath(path string) string {
 	if destination.MatchString(path) {
@@ -230,6 +230,7 @@ func nextPath(path string) string {
 
 type user struct {
 	id                    int
+	expires               int64
 	email, nickname, csrf string
 }
 
@@ -239,7 +240,7 @@ func (a *app) session(r *http.Request) user {
 	if value == "" {
 		return u
 	}
-	if a.db.QueryRow("SELECT id,email,nickname FROM accounts JOIN sessions ON account=id WHERE token=? AND expires>?", hash(value), time.Now().Unix()).Scan(&u.id, &u.email, &u.nickname) == nil {
+	if a.db.QueryRow("SELECT id,email,nickname,expires FROM accounts JOIN sessions ON account=id WHERE token=? AND expires>?", hash(value), time.Now().Unix()).Scan(&u.id, &u.email, &u.nickname, &u.expires) == nil {
 		u.csrf = hex.EncodeToString(hash("csrf:" + value))
 	}
 	return u
@@ -321,6 +322,10 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(405)
 		return
 	}
+	if path == "/verify-embed" && a.embedOrigin == "" {
+		http.NotFound(w, r)
+		return
+	}
 	u := a.session(r)
 	if u.id == 0 {
 		if r.Method == "GET" && r.Header.Get("Sec-Fetch-Dest") == "iframe" && a.embedOrigin != "" &&
@@ -381,6 +386,20 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if u.nickname == "" {
 		http.Redirect(w, r, "/account?next="+url.QueryEscape(nextPath(path)), 303)
+		return
+	}
+	if path == "/verify-embed" {
+		if r.Method == "POST" {
+			remaining := u.expires - time.Now().Unix()
+			if remaining <= 0 {
+				w.WriteHeader(401)
+				return
+			}
+			a.cookie(w, "session", readCookie(r, "session"), int(remaining))
+			render(w, "verified", nil)
+			return
+		}
+		render(w, "verifyEmbed", map[string]string{"Email": u.email, "CSRF": u.csrf})
 		return
 	}
 	if path == "/teams" {

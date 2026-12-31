@@ -52,9 +52,19 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{"edit": e
 {{define "content"}}</header><section>{{end}}
 {{define "notice"}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{define "resend"}}<button name="action" value="resend" data-wait="{{.Wait}}" {{if .Wait}}disabled{{end}}>Resend{{if .Wait}} in {{.Wait}}s{{end}}</button>{{end}}
-{{define "embed"}}{{template "start"}}{{template "content"}}<h1>Open board</h1>
-<p><a href="{{.}}" target="_blank" rel="noopener">Open Just Board in a new tab</a> and sign in. Then return here and allow access to your session.</p>
-<button id="open-board">Open board</button><p class="notice" role="status"></p></section></main></body></html>{{end}}
+{{define "embed"}}{{template "start"}}{{template "content"}}
+<div id="embed"><h1>Open board</h1>
+<p id="instructions">Authorize Just Board in a new tab to use your session here.</p>
+<button id="authorize">Authorize</button><button id="open-board" hidden>Open</button>
+<p class="notice" role="status"></p></div></section></main></body></html>{{end}}
+{{define "verifyEmbed"}}{{template "start"}}{{template "content"}}
+<div id="embed"><h1>Verify embed</h1>
+<p>Allow embedded boards to use your Just Board session for {{.Email}}.</p>
+<form method="post">{{template "csrf" .}}<button>Verify embed</button></form>
+</div></section></main></body></html>{{end}}
+{{define "verified"}}{{template "start"}}{{template "content"}}
+<div id="embed" data-verified><h1>Embed verified</h1>
+<p>Close this tab and select Open on the embedded board.</p></div></section></main></body></html>{{end}}
 {{define "login"}}{{template "start" .origin}}{{template "content"}}<h1>Sign in</h1>
 <p>Draw diagrams with circles, squares, notes and links. Sign in to save and share boards with your team.</p>
 <form id="request" method="post" action="/auth/code"><label>Email<input type="email" name="email" required autocomplete="email"></label>

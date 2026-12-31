@@ -1,9 +1,14 @@
 const endpoint = '/api' + location.pathname
 const status = document.querySelector('output')
 const conflict = document.querySelector('#conflict')
+function showUnavailable() {
+  if (window === window.top) location.replace('/boards')
+  else status.textContent = 'Board access unavailable. Reload to try again.'
+}
+
 const response = await fetch(endpoint)
 if (!response.ok) {
-  location.replace('/boards')
+  showUnavailable()
   throw new Error('Drawing unavailable')
 }
 
@@ -62,7 +67,7 @@ function closeDrawing() {
   clearTimeout(timer)
   pending = undefined
   store()
-  location.replace('/boards')
+  showUnavailable()
 }
 
 function pause() {
@@ -177,7 +182,11 @@ copy.onclick = async () => {
     stopped = true
     pending = undefined
     store()
-    location.assign('/boards/' + id)
+    if (window === window.top) location.assign('/boards/' + id)
+    else {
+      conflict.hidden = true
+      status.textContent = 'Copy saved. Reload to reopen this board.'
+    }
   } catch {
     status.textContent = 'Copy failed. Try again.'
   } finally {
