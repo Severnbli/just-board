@@ -61,9 +61,9 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 
 In Move, Select or Pan, Ctrl+left-click a shape or link to toggle it in the selection. You can select any combination of shapes and links. Ctrl+left-click on blank space keeps the selection.
 
-Choose Circle or Square to add a shape. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
+Click Circle or Square in the toolbar or choose Plain or Note from the Square menu to place a shape immediately at the center of the screen on the front layer. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
 
-While a shape preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
+Press 1 or 2 to preview a shape at the pointer. While the preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
 
 Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or link or left-drag a selection box. The box selects shapes whose bounds it touches and links whose paths it crosses or contains. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
 

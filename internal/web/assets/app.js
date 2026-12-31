@@ -137,14 +137,17 @@ function updateView() {
 
 const focusDuration = 300
 let focusFrame
+let zoomTarget
 
 function animateFocus(target) {
+  zoomTarget = undefined
   cancelAnimationFrame(focusFrame)
   const start = {...view}
   const started = performance.now()
   function frame(now) {
     const progress = Math.max(0, (now - started) / focusDuration)
     if (progress >= 1) {
+      zoomTarget = undefined
       Object.assign(view, target)
     } else {
       const eased = progress * progress * (3 - 2 * progress)
@@ -166,6 +169,7 @@ function scaleAt(scale, x, y, animate = false) {
     scale
   }
   if (animate) return animateFocus(target)
+  zoomTarget = undefined
   cancelAnimationFrame(focusFrame)
   Object.assign(view, target)
   updateView()
@@ -206,9 +210,13 @@ goToCursor.onclick = () => {
   })
 }
 
-function stepZoom(direction, x = innerWidth / 2, y = innerHeight / 2) {
-  const percent = Math.round(view.scale * 100) + direction * 10
-  scaleAt(Math.max(20, Math.min(400, percent)) / 100, x, y)
+function stepZoom(direction, pointer) {
+  const scale = pointer ? view.scale : zoomTarget ?? view.scale
+  const percent = Math.round(scale * 100) + direction * 10
+  const target = Math.max(20, Math.min(400, percent)) / 100
+  if (pointer) return scaleAt(target, pointer.clientX, pointer.clientY)
+  scaleAt(target, innerWidth / 2, innerHeight / 2, true)
+  zoomTarget = target
 }
 
 board.addEventListener('wheel', event => {
@@ -216,7 +224,7 @@ board.addEventListener('wheel', event => {
   event.preventDefault()
   if (drag || !event.deltaY) return
   menu.hidden = true
-  stepZoom(-Math.sign(event.deltaY), event.clientX, event.clientY)
+  stepZoom(-Math.sign(event.deltaY), event)
 }, { passive: false })
 zoomOut.onclick = () => stepZoom(-1)
 zoomIn.onclick = () => stepZoom(1)
@@ -931,18 +939,23 @@ document.addEventListener('pointerdown', event => {
 }, true)
 
 for (const type of ['circle', 'square']) {
-  document.querySelector('#' + type).onclick = () => {
-    if (drag) return
-    document.querySelector('#titleInput')?.blur()
-    activateMode('move')
-    preview = document.createElement('div')
-    preview.className = 'shape preview ' + type
-    if (type === 'square' && squareButton.dataset.variant === 'note') preview.classList.add('note')
-    const size = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
-    preview.style.width = preview.style.height = size + 'px'
-    position(preview, cursor.x, cursor.y)
-    board.append(preview)
-  }
+  document.getElementById(type).onclick = () => startShape(type, { x: innerWidth / 2, y: innerHeight / 2 })
+}
+
+function startShape(type, point) {
+  if (drag) return
+  document.querySelector('#titleInput')?.blur()
+  const note = type === 'square' && squareButton.dataset.variant === 'note'
+  const screenSize = Math.max(24, Math.min(120, board.clientWidth - 20, board.clientHeight - 80))
+  if (point) return placeShape(type, note, screenSize, point)
+
+  activateMode('move')
+  preview = document.createElement('div')
+  preview.className = 'shape preview ' + type
+  if (note) preview.classList.add('note')
+  preview.style.width = preview.style.height = screenSize + 'px'
+  position(preview, cursor.x, cursor.y)
+  board.append(preview)
 }
 
 board.addEventListener('pointerdown', event => {
@@ -950,14 +963,17 @@ board.addEventListener('pointerdown', event => {
   event.preventDefault()
   event.stopPropagation()
   placingWithRightButton = event.button === 2
-  const screenSize = preview.offsetWidth
+  const type = preview.classList.contains('circle') ? 'circle' : 'square'
+  placeShape(type, preview.classList.contains('note'), preview.offsetWidth, cursor)
+}, true)
+
+function placeShape(type, note, screenSize, point) {
   const size = screenSize / view.scale
   const titleFontSize = fontSize({ size: screenSize }) / view.scale
-  const type = preview.classList.contains('circle') ? 'circle' : 'square'
-  const x = (event.clientX - view.x) / view.scale - size / 2
-  const y = (event.clientY - view.y) / view.scale - size / 2
+  const x = (point.x - view.x) / view.scale - size / 2
+  const y = (point.y - view.y) / view.scale - size / 2
   selected = [{ type, size, x, y, titleFontSize }]
-  if (preview.classList.contains('note')) {
+  if (note) {
     selected[0].variant = 'note'
     selected[0].descriptionFontSize = titleFontSize
   }
@@ -965,7 +981,7 @@ board.addEventListener('pointerdown', event => {
   lastClick = null
   activateMode('move')
   save()
-}, true)
+}
 
 board.addEventListener('contextmenu', event => {
   if (!placingWithRightButton) return
@@ -1154,6 +1170,7 @@ function translate(movement, x, y) {
 function start(event, shape, resize) {
   event.stopPropagation()
   if (drag || ![0, 1].includes(event.button)) return
+  zoomTarget = undefined
   cancelAnimationFrame(focusFrame)
   document.querySelector('#titleInput')?.blur()
   event.preventDefault()
@@ -1375,7 +1392,10 @@ document.onkeydown = event => {
   else if (!shortcut && !event.altKey && !event.shiftKey && Object.hasOwn(toolShortcuts, code)) {
     if (code.startsWith('Numpad') && key !== code.slice(-1)) return
     menu.hidden = true
-    if (!event.repeat) document.getElementById(toolShortcuts[code]).click()
+    if (event.repeat) return
+    const tool = toolShortcuts[code]
+    if (tool === 'circle' || tool === 'square') startShape(tool)
+    else document.getElementById(tool).click()
   }
   else if (key === 'Escape') {
     if ([...variantMenus].some(options => !options.hidden)) {
@@ -1432,7 +1452,7 @@ if (viewer) {
 }
 const tool = viewer ? 'pan' : savedTools?.tool
 if (tool === 'circle' || tool === 'square') {
-  document.getElementById(tool).click()
+  startShape(tool)
 } else if (Array.from(modes).some(button => button.id === tool)) {
   activateMode(tool)
 } else {

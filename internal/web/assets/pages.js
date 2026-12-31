@@ -1,12 +1,52 @@
+if (window !== window.top) {
+  document.querySelector('#historyTools .brand')?.remove()
+  document.querySelector('#boardMenu')?.remove()
+}
+
+if (document.querySelector('[data-verified]')) {
+  window.opener?.postMessage('embed-verified', location.origin)
+}
+
 const openBoard = document.querySelector('#open-board')
 if (openBoard) {
+  const authorize = document.querySelector('#authorize')
+  const status = document.querySelector('[role=status]')
+  const instructions = document.querySelector('#instructions')
+  let popup
+
+  authorize.onclick = () => {
+    popup = window.open('/verify-embed', '_blank')
+    status.textContent = popup ? 'Finish verification in the new tab.' : 'Allow popups and try again.'
+  }
+  window.addEventListener('message', event => {
+    if (!popup || event.source !== popup || event.origin !== location.origin || event.data !== 'embed-verified') return
+    authorize.hidden = true
+    openBoard.hidden = false
+    status.textContent = ''
+    instructions.textContent = 'Your session is verified. Allow browser access if prompted.'
+    openBoard.focus()
+  })
   openBoard.onclick = async () => {
+    openBoard.disabled = true
+    status.textContent = ''
     try {
       await document.requestStorageAccess?.()
-      location.reload()
+      // Legacy numeric URLs redirect to a public ID before the snapshot API can be used.
+      const legacy = /^\/boards\/\d+$/.test(location.pathname)
+      const response = await fetch(legacy ? '/verify-embed' : '/api' + location.pathname, { redirect: 'manual' })
+      if (response.ok) return location.reload()
+      if (response.status === 401 || response.type === 'opaqueredirect') {
+        openBoard.hidden = true
+        authorize.hidden = false
+        instructions.textContent = 'Authorize Just Board in a new tab to use your session here.'
+        status.textContent = 'Session unavailable. Check your browser’s cookie settings and try again.'
+      } else {
+        status.textContent = 'Check that your account has access to this board.'
+      }
     } catch {
-      document.querySelector('[role=status]').textContent = 'Session access is blocked. Open the board in a new tab.'
+      status.textContent = 'Allow session access in your browser and try again.'
     }
+    openBoard.disabled = false
   }
 }
 
