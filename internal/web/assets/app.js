@@ -137,14 +137,17 @@ function updateView() {
 
 const focusDuration = 300
 let focusFrame
+let zoomTarget
 
 function animateFocus(target) {
+  zoomTarget = undefined
   cancelAnimationFrame(focusFrame)
   const start = {...view}
   const started = performance.now()
   function frame(now) {
     const progress = Math.max(0, (now - started) / focusDuration)
     if (progress >= 1) {
+      zoomTarget = undefined
       Object.assign(view, target)
     } else {
       const eased = progress * progress * (3 - 2 * progress)
@@ -166,6 +169,7 @@ function scaleAt(scale, x, y, animate = false) {
     scale
   }
   if (animate) return animateFocus(target)
+  zoomTarget = undefined
   cancelAnimationFrame(focusFrame)
   Object.assign(view, target)
   updateView()
@@ -206,9 +210,13 @@ goToCursor.onclick = () => {
   })
 }
 
-function stepZoom(direction, x = innerWidth / 2, y = innerHeight / 2) {
-  const percent = Math.round(view.scale * 100) + direction * 10
-  scaleAt(Math.max(20, Math.min(400, percent)) / 100, x, y)
+function stepZoom(direction, pointer) {
+  const scale = pointer ? view.scale : zoomTarget ?? view.scale
+  const percent = Math.round(scale * 100) + direction * 10
+  const target = Math.max(20, Math.min(400, percent)) / 100
+  if (pointer) return scaleAt(target, pointer.clientX, pointer.clientY)
+  scaleAt(target, innerWidth / 2, innerHeight / 2, true)
+  zoomTarget = target
 }
 
 board.addEventListener('wheel', event => {
@@ -216,7 +224,7 @@ board.addEventListener('wheel', event => {
   event.preventDefault()
   if (drag || !event.deltaY) return
   menu.hidden = true
-  stepZoom(-Math.sign(event.deltaY), event.clientX, event.clientY)
+  stepZoom(-Math.sign(event.deltaY), event)
 }, { passive: false })
 zoomOut.onclick = () => stepZoom(-1)
 zoomIn.onclick = () => stepZoom(1)
@@ -1154,6 +1162,7 @@ function translate(movement, x, y) {
 function start(event, shape, resize) {
   event.stopPropagation()
   if (drag || ![0, 1].includes(event.button)) return
+  zoomTarget = undefined
   cancelAnimationFrame(focusFrame)
   document.querySelector('#titleInput')?.blur()
   event.preventDefault()
