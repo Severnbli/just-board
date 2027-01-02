@@ -16,6 +16,7 @@ type point struct {
 	X, Y float64
 }
 type shape struct {
+	Height                                                    float64
 	Type, Variant, Title, Description, Color                  string
 	ID                                                        int
 	X, Y, Size, Roundness, TitleFontSize, DescriptionFontSize float64
@@ -59,6 +60,9 @@ func validSnapshot(shapes []shape) bool {
 			continue
 		}
 		if s.Type != "circle" && s.Type != "square" && s.Type != "text" {
+			return false
+		}
+		if s.Height != 0 && (s.Type != "text" || s.Height < 0 || !bounded(s.Height)) {
 			return false
 		}
 		if s.Variant != "" && (s.Type != "square" || s.Variant != "note") {

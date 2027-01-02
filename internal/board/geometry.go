@@ -3,7 +3,7 @@ package board
 import "math"
 
 type Figure struct {
-	X, Y, Size float64
+	X, Y, Width, Height float64
 }
 
 type Bounds struct {
@@ -15,9 +15,9 @@ func Measure(figures []Figure) Bounds {
 	for _, f := range figures {
 		left = min(left, f.X)
 		top = min(top, f.Y)
-		right = max(right, f.X+f.Size)
-		bottom = max(bottom, f.Y+f.Size)
-		smallest = min(smallest, f.Size)
+		right = max(right, f.X+f.Width)
+		bottom = max(bottom, f.Y+f.Height)
+		smallest = min(smallest, f.Width, f.Height)
 	}
 	return Bounds{left, top, right - left, bottom - top, smallest}
 }
@@ -25,7 +25,7 @@ func Measure(figures []Figure) Bounds {
 func (b Bounds) Resize(f Figure, scale float64) Figure {
 	scale = max(24/b.Smallest, scale)
 	x, y := b.Left+b.Width/2, b.Top+b.Height/2
-	return Figure{x + (f.X-x)*scale, y + (f.Y-y)*scale, f.Size * scale}
+	return Figure{x + (f.X-x)*scale, y + (f.Y-y)*scale, f.Width * scale, f.Height * scale}
 }
 
 func Border(x, y float64, circle bool) (float64, float64) {

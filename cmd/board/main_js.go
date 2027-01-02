@@ -1,13 +1,18 @@
 package main
 
 import (
-	"syscall/js"
 	"just-board/internal/board"
+	"syscall/js"
 )
 
 func number(v js.Value, key string) float64 { return v.Get(key).Float() }
 func figure(v js.Value) board.Figure {
-	return board.Figure{X: number(v, "x"), Y: number(v, "y"), Size: number(v, "size")}
+	width := number(v, "size")
+	height := width
+	if v.Get("type").String() == "text" {
+		height = number(v, "height")
+	}
+	return board.Figure{X: number(v, "x"), Y: number(v, "y"), Width: width, Height: height}
 }
 
 func main() {
@@ -35,7 +40,10 @@ func main() {
 			f := b.Resize(figure(positions.Index(i)), args[3].Float())
 			shape.Set("x", f.X)
 			shape.Set("y", f.Y)
-			shape.Set("size", f.Size)
+			shape.Set("size", f.Width)
+			if shape.Get("type").String() == "text" {
+				shape.Set("height", f.Height)
+			}
 		}
 		return nil
 	}))

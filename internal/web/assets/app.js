@@ -618,8 +618,9 @@ function renderInspector() {
   const centered = group || links.length > 0
   showInput(inputs.x, bounds.left + (centered ? bounds.width / 2 : 0))
   showInput(inputs.y, -(bounds.top + (centered ? bounds.height / 2 : 0)))
-  document.querySelector('#singleSize').hidden = group || !!links.length
-  document.querySelector('#groupSize').hidden = !group || !!links.length
+  const separateAxes = !group && first?.type === 'text'
+  document.querySelector('#singleSize').hidden = group || separateAxes || !!links.length
+  document.querySelector('#groupSize').hidden = (!group && !separateAxes) || !!links.length
   const color = itemColor(selected[0])
   inputs.color.value = color
   const hasText = figures.some(shape => shape.type === 'text')
@@ -641,8 +642,8 @@ function renderInspector() {
   const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   showInput(inputs.size, first.size)
-  inputs.width.min = rounded(bounds.width * 24 / bounds.smallest)
-  inputs.height.min = rounded(bounds.height * 24 / bounds.smallest)
+  inputs.width.min = separateAxes ? 24 : rounded(bounds.width * 24 / bounds.smallest)
+  inputs.height.min = separateAxes ? 24 : rounded(bounds.height * 24 / bounds.smallest)
   showInput(inputs.width, bounds.width)
   showInput(inputs.height, bounds.height)
   inputs.description.closest('.textFields').hidden = !figures.every(shape => shape.variant === 'note')
@@ -654,6 +655,23 @@ function renderInspector() {
   inputs.roundness.parentElement.hidden = type !== 'square'
   const roundness = first.roundness ?? 0
   showInput(inputs.roundness, figures.every(shape => (shape.roundness ?? 0) === roundness) ? roundness : undefined)
+}
+
+function resizeText(original, width, height) {
+  const shape = selected[0]
+  shape.x = original.x + (original.size - width) / 2
+  shape.y = original.y + (original.height - height) / 2
+  shape.size = width
+  shape.height = height
+}
+
+function resizeField(bounds, originals, name, value) {
+  if (originals.length === 1 && originals[0].type === 'text') {
+    resizeText(originals[0], name === 'width' ? value : bounds.width, name === 'height' ? value : bounds.height)
+  } else {
+    const extent = name === 'height' ? bounds.height : bounds.width
+    resizeSelection(bounds, originals, value / extent)
+  }
 }
 
 function resizeSelection(bounds, positions, scale) {
@@ -692,9 +710,7 @@ function applyProperty(input) {
       const offset = target - start - (centered ? extent / 2 : 0)
       translate(movingItems(), name === 'x' ? offset : 0, name === 'y' ? offset : 0)
     } else {
-      const bounds = selectionBounds()
-      const extent = name === 'height' ? bounds.height : bounds.width
-      resizeSelection(bounds, selected.map(shape => ({ ...shape })), value / extent)
+      resizeField(selectionBounds(), selected.map(shape => ({ ...shape })), name, value)
     }
   }
   render()
@@ -723,7 +739,8 @@ properties.onpointerdown = event => {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
     value: extent ?? (input.value === '' ? initial : input.valueAsNumber),
-    minimum: extent ? extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
+    minimum: extent && (selected.length > 1 || first.type !== 'text') ?
+      extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
     originals: movement ? [] : selected.map(shape => ({ ...shape })),
     movement,
     links: movement ? movement.links.map(link => ({
@@ -753,7 +770,7 @@ function updateAdjustment(event) {
   const maximum = input.max === '' ? Infinity : Number(input.max)
   const value = Math.min(maximum, Math.max(adjustment.minimum, adjustment.value + adjustment.distance))
   if (extent) {
-    resizeSelection(bounds, originals, value / extent)
+    resizeField(bounds, originals, input.name, value)
     render()
     return
   }
@@ -847,7 +864,8 @@ function render() {
     const element = document.createElement('div')
     element.className = 'shape ' + shape.type
     element.dataset.color = itemColor(shape)
-    element.style.width = element.style.height = shape.size + 'px'
+    element.style.width = shape.size + 'px'
+    element.style.height = (shape.height ?? shape.size) + 'px'
     if (shape.type === 'text') {
       element.style.color = element.dataset.color
     } else if (/^#[0-9a-f]{6}$/i.test(shape.color)) {
@@ -978,6 +996,7 @@ function placeShape(type, note, screenSize, point) {
   const x = (point.x - view.x) / view.scale - size / 2
   const y = (point.y - view.y) / view.scale - size / 2
   selected = [{ type, size, x, y, titleFontSize }]
+  if (type === 'text') selected[0].height = size
   if (note) {
     selected[0].variant = 'note'
     selected[0].descriptionFontSize = titleFontSize
@@ -1038,7 +1057,7 @@ function editText(event) {
   const center = note ? (description ? 0.65 : 0.15) : 0.5
   if (description) input.style.height = Math.max(50 / view.scale, shape.size * 0.6) + 'px'
   const point = shape.type === 'link' ? titlePosition(shape) :
-    { x: shape.x + shape.size / 2, y: shape.y + shape.size * center }
+    { x: shape.x + shape.size / 2, y: shape.y + (shape.height ?? shape.size) * center }
   position(input, point.x, point.y)
   input.onpointerdown = event => event.stopPropagation()
   input.oncontextmenu = event => event.stopPropagation()
@@ -1099,7 +1118,7 @@ paste.onclick = () => {
   const first = clipboard.items[clipboard.anchor]
   const center = first.type === 'link' ?
     { x: (first.from.x + first.to.x) / 2, y: (first.from.y + first.to.y) / 2 } :
-    { x: first.x + first.size / 2, y: first.y + first.size / 2 }
+    { x: first.x + first.size / 2, y: first.y + (first.height ?? first.size) / 2 }
   const dx = menu.hidden ? 24 / view.scale : (menuPoint.x - view.x) / view.scale - center.x
   const dy = menu.hidden ? 24 / view.scale : (menuPoint.y - view.y) / view.scale - center.y
   const ids = new Map()
@@ -1295,8 +1314,9 @@ board.onpointermove = event => {
       if (shape.type === 'link') return linkTouches(shapes, shape, box, view.scale)
       const x = view.x + shape.x * view.scale
       const y = view.y + shape.y * view.scale
-      const size = shape.size * view.scale
-      return x <= right && x + size >= left && y <= bottom && y + size >= top
+      const width = shape.size * view.scale
+      const height = (shape.height ?? shape.size) * view.scale
+      return x <= right && x + width >= left && y <= bottom && y + height >= top
     })
     render()
     drag.box ||= document.createElement('div')
@@ -1310,8 +1330,12 @@ board.onpointermove = event => {
   if (!drag.initialShape) return
   if (drag.resize) {
     const { width, height } = drag.resize
-    const scale = 1 + 2 * (dx + dy) / ((width + height) * view.scale)
-    resizeSelection(drag.resize, drag.positions, scale)
+    if (drag.positions.length === 1 && drag.positions[0].type === 'text') {
+      resizeText(drag.positions[0], Math.max(24, width + 2 * dx / view.scale), Math.max(24, height + 2 * dy / view.scale))
+    } else {
+      const scale = 1 + 2 * (dx + dy) / ((width + height) * view.scale)
+      resizeSelection(drag.resize, drag.positions, scale)
+    }
   } else {
     const x = dx / view.scale
     const y = dy / view.scale

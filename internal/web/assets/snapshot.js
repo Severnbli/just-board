@@ -4,6 +4,7 @@ import { controls, faceEachOther, relativeControl, resolvePoint } from './links.
 export function prepareSnapshot(shapes) {
   let nextId = 1
   for (const shape of shapes) {
+    if (shape.type === 'text') shape.height ||= shape.size
     if (shape.type === 'link') {
       for (const key of ['from', 'to']) {
         if (typeof shape[key] === 'number') shape[key] = { id: shape[key], x: 0.5, y: 0.5 }
