@@ -45,6 +45,7 @@ let drag
 let clipboard
 let menuPoint
 let lastClick
+const figureTypes = ['circle', 'square', 'text']
 let preview
 let cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 let placingWithRightButton = false
@@ -67,7 +68,7 @@ window.addEventListener('pagehide', () => {
   try {
     sessionStorage.setItem(viewKey, JSON.stringify(view))
     const mode = drag?.previousMode || drag?.previousTool || document.querySelector('nav [aria-pressed="true"]').id
-    const tool = preview ? (preview.classList.contains('circle') ? 'circle' : 'square') : mode
+    const tool = preview?.dataset.type ?? mode
     sessionStorage.setItem(toolKey, JSON.stringify({
       tool, variant: linkButton.dataset.variant, squareVariant: squareButton.dataset.variant
     }))
@@ -548,6 +549,7 @@ document.addEventListener('pointerdown', event => {
 function itemColor(shape) {
   if (/^#[0-9a-f]{6}$/i.test(shape.color)) return shape.color.toLowerCase()
   if (shape.type === 'link') return '#51667f'
+  if (shape.type === 'text') return '#172033'
   return shape.type === 'circle' ? '#c9e6ff' : '#ffe2ac'
 }
 
@@ -620,7 +622,8 @@ function renderInspector() {
   document.querySelector('#groupSize').hidden = !group || !!links.length
   const color = itemColor(selected[0])
   inputs.color.value = color
-  const label = links.length ? 'Color' : 'Fill color'
+  const hasText = figures.some(shape => shape.type === 'text')
+  const label = links.length || hasText ? 'Color' : 'Fill color'
   const uniform = selected.every(item => itemColor(item) === color)
   fillControls.querySelector('span').textContent = uniform ? label : label + ' (Mixed)'
   for (const button of presets.children) button.ariaPressed = String(uniform && button.title === color)
@@ -845,7 +848,9 @@ function render() {
     element.className = 'shape ' + shape.type
     element.dataset.color = itemColor(shape)
     element.style.width = element.style.height = shape.size + 'px'
-    if (/^#[0-9a-f]{6}$/i.test(shape.color)) {
+    if (shape.type === 'text') {
+      element.style.color = element.dataset.color
+    } else if (/^#[0-9a-f]{6}$/i.test(shape.color)) {
       element.style.backgroundColor = shape.color
       const [red, green, blue] = shape.color.slice(1).match(/../g).map(channel => parseInt(channel, 16))
       const dark = red * 0.299 + green * 0.587 + blue * 0.114 < 128
@@ -938,7 +943,7 @@ document.addEventListener('pointerdown', event => {
   placingWithRightButton = false
 }, true)
 
-for (const type of ['circle', 'square']) {
+for (const type of figureTypes) {
   document.getElementById(type).onclick = () => startShape(type, { x: innerWidth / 2, y: innerHeight / 2 })
 }
 
@@ -951,6 +956,7 @@ function startShape(type, point) {
 
   activateMode('move')
   preview = document.createElement('div')
+  preview.dataset.type = type
   preview.className = 'shape preview ' + type
   if (note) preview.classList.add('note')
   preview.style.width = preview.style.height = screenSize + 'px'
@@ -963,8 +969,7 @@ board.addEventListener('pointerdown', event => {
   event.preventDefault()
   event.stopPropagation()
   placingWithRightButton = event.button === 2
-  const type = preview.classList.contains('circle') ? 'circle' : 'square'
-  placeShape(type, preview.classList.contains('note'), preview.offsetWidth, cursor)
+  placeShape(preview.dataset.type, preview.classList.contains('note'), preview.offsetWidth, cursor)
 }, true)
 
 function placeShape(type, note, screenSize, point) {
@@ -981,6 +986,7 @@ function placeShape(type, note, screenSize, point) {
   lastClick = null
   activateMode('move')
   save()
+  if (type === 'text') editText()
 }
 
 board.addEventListener('contextmenu', event => {
@@ -1352,8 +1358,8 @@ board.onlostpointercapture = event => {
   }
 }
 const toolShortcuts = {
-  Digit1: 'circle', Digit2: 'square', Digit3: 'link',
-  Numpad1: 'circle', Numpad2: 'square', Numpad3: 'link',
+  Digit1: 'circle', Digit2: 'square', Digit3: 'link', Digit4: 'text',
+  Numpad1: 'circle', Numpad2: 'square', Numpad3: 'link', Numpad4: 'text',
   KeyQ: 'select', KeyW: 'move', KeyE: 'pan'
 }
 document.addEventListener('keydown', event => {
@@ -1394,7 +1400,7 @@ document.onkeydown = event => {
     menu.hidden = true
     if (event.repeat) return
     const tool = toolShortcuts[code]
-    if (tool === 'circle' || tool === 'square') startShape(tool)
+    if (figureTypes.includes(tool)) startShape(tool)
     else document.getElementById(tool).click()
   }
   else if (key === 'Escape') {
@@ -1437,7 +1443,7 @@ for (const button of [squareButton, linkButton]) {
 }
 const viewer = drawing.role < 2
 if (viewer) {
-  for (const id of ['circle', 'square', 'link', 'move', 'select', 'undo', 'redo']) {
+  for (const id of [...figureTypes, 'link', 'move', 'select', 'undo', 'redo']) {
     document.getElementById(id).disabled = true
   }
   document.addEventListener('keydown', event => {
@@ -1451,7 +1457,7 @@ if (viewer) {
   }, true)
 }
 const tool = viewer ? 'pan' : savedTools?.tool
-if (tool === 'circle' || tool === 'square') {
+if (figureTypes.includes(tool)) {
   startShape(tool)
 } else if (Array.from(modes).some(button => button.id === tool)) {
   activateMode(tool)

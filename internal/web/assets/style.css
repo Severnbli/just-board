@@ -139,6 +139,11 @@
     -webkit-line-clamp: 4;
     -webkit-box-orient: vertical;
   }
+  #text i { border: none; font: bold 18px/14px Georgia, serif }
+  .shape.text { background: transparent; border-color: transparent }
+  .shape.text span { width: 100%; max-height: 100%; -webkit-line-clamp: unset }
+  .shape.text:empty { outline: 1px dashed #64748b }
+  .shape.text:empty::before { content: "Text"; color: #64748b }
   .square { background: #ffe2ac; border-color: #b77824 }
   .note {
     grid-template-rows: 30% 70%;
@@ -420,9 +425,9 @@
     #fillControls input, #pickColor { width: 32px; justify-self: center }
     #colorPresets { gap: 5px }
   }
-  @media (max-width: 440px) {
+  @media (max-width: 500px) {
     #historyTools { flex-direction: column }
-    nav[aria-label="Just Board tools"] > button { padding-inline: clamp(4px, 2vw - 2px, 7px) }
+    nav[aria-label="Just Board tools"] > button { padding-inline: clamp(3px, 2vw - 3px, 7px) }
     nav kbd { display: none }
     .toolsDivider, nav[aria-label="Just Board tools"] > button[aria-haspopup=true]::after { display: none }
     nav[aria-label="Just Board tools"] > button { padding-block: 8px }

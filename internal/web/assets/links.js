@@ -92,7 +92,7 @@ export function nearestBorders(shapes, from, to) {
   const first = shapes.find(shape => shape.id === from.id)
   const second = shapes.find(shape => shape.id === to.id)
   const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 })
-  if (first.type === 'square' && second.type === 'square') {
+  if (first.type !== 'circle' && second.type !== 'circle') {
     // Use the middle of the shared span when parallel edges face each other.
     const target = {}
     for (const axis of ['x', 'y']) {

@@ -58,7 +58,10 @@ func validSnapshot(shapes []shape) bool {
 			}
 			continue
 		}
-		if s.Type != "circle" && s.Type != "square" || s.Variant != "" && (s.Type != "square" || s.Variant != "note") {
+		if s.Type != "circle" && s.Type != "square" && s.Type != "text" {
+			return false
+		}
+		if s.Variant != "" && (s.Type != "square" || s.Variant != "note") {
 			return false
 		}
 		if !bounded(s.X, s.Y, s.Size, s.DescriptionFontSize) || s.Size <= 0 || s.Roundness < 0 || s.Roundness > 100 || s.DescriptionFontSize < 0 || len(s.Description) > 65536 {
