@@ -912,7 +912,11 @@ function render() {
       outline.style.height = height + 'px'
       scene.append(outline)
     }
-    for (const [x, y] of [[1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    const handles = [[1, 1]]
+    if (selected.length === 1 && figures[0].type === 'text') {
+      handles.push([-1, 0], [1, 0], [0, -1], [0, 1])
+    }
+    for (const [x, y] of handles) {
       const handle = document.createElement('div')
       handle.className = 'handle'
       if (!y) handle.classList.add('horizontal')
@@ -1333,9 +1337,14 @@ board.onpointermove = event => {
   }
   if (!drag.initialShape) return
   if (drag.resize) {
-    drag.delta = { dx, dy }
-    resizeFromHandle(event.shiftKey)
-    return
+    const { width, height, x, y } = drag.resize
+    const dw = 2 * x * dx / view.scale
+    const dh = 2 * y * dy / view.scale
+    if (x && y) {
+      resizeSelection(drag.resize, drag.positions, 1 + (dw + dh) / (width + height))
+    } else {
+      resizeText(drag.positions[0], Math.max(24, width + dw), Math.max(24, height + dh))
+    }
   } else {
     const x = dx / view.scale
     const y = dy / view.scale
@@ -1343,30 +1352,6 @@ board.onpointermove = event => {
   }
   render()
 }
-function resizeFromHandle(proportional) {
-  const { width, height, x, y } = drag.resize
-  const dw = 2 * x * drag.delta.dx / view.scale
-  const dh = 2 * y * drag.delta.dy / view.scale
-  const original = drag.positions[0]
-  if (!proportional && drag.positions.length === 1 && original.type === 'text') {
-    resizeText(original, Math.max(24, width + dw), Math.max(24, height + dh))
-    if (original.titleFontSize === undefined) delete selected[0].titleFontSize
-    else selected[0].titleFontSize = original.titleFontSize
-  } else {
-    const extent = Math.abs(x) * width + Math.abs(y) * height
-    resizeSelection(drag.resize, drag.positions, 1 + (dw + dh) / extent)
-  }
-  render()
-}
-
-function updateResizeModifier(event) {
-  if (event.key === 'Shift' && drag?.resize && drag.delta && !event.repeat) {
-    resizeFromHandle(event.shiftKey)
-  }
-}
-document.addEventListener('keydown', updateResizeModifier)
-document.addEventListener('keyup', updateResizeModifier)
-
 board.onpointerup = event => {
   if (drag?.id !== event.pointerId || drag.pan || drag.resize) return
   const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)

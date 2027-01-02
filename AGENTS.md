@@ -62,7 +62,7 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 
 In Move, Select or Pan, Ctrl+left-click a shape or link to toggle it in the selection. You can select any combination of shapes and links. Ctrl+left-click on blank space keeps the selection.
 
-Click Circle, Square or Text in the toolbar or choose Plain or Note from the Square menu to place a shape immediately at the center of the screen on the front layer. Drag it to move it. Drag a side handle or the lower-right handle to resize the selection around its center. Click blank space to deselect.
+Click Circle, Square or Text in the toolbar or choose Plain or Note from the Square menu to place a shape immediately at the center of the screen on the front layer. Drag it to move it. Drag the lower-right handle to scale the selection and its fonts proportionally around the center. Click blank space to deselect.
 
 Press 1, 2 or 4 to preview a shape at the pointer. While the preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
 
@@ -71,7 +71,7 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 ## Inspector and titles
 
 - Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
-- Text opens the title editor on placement. Adjust Width and Height independently in the inspector or drag a resize handle. Hold Shift while dragging a handle to scale both dimensions and the font proportionally. Use Color to change the lettering.
+- Text opens the title editor on placement. Adjust Width and Height independently in the inspector or drag a side handle on a single Text figure. These adjustments preserve the font size. Use Color to change the lettering.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
 - Use Color to change figure fills and link strokes. Choose a preset or click the color circle for a custom color. Use the pipette to preview the color under the pointer and click to apply it. Shift+click the pipette to sample the screen in browsers with a native eyedropper. Escape cancels sampling. Randomize assigns each selected item its own color. Reset restores the original colors.
