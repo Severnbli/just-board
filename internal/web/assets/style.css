@@ -220,6 +220,8 @@
     outline: 1px dashed #3658e4;
     pointer-events: none;
   }
+  .handle.horizontal { width: 9px; height: 18px; cursor: ew-resize }
+  .handle.vertical { width: 18px; height: 9px; cursor: ns-resize }
   .handle {
     position: absolute;
     width: 14px;
