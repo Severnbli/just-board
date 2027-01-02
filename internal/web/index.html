@@ -52,6 +52,7 @@
 <nav aria-label="Just Board tools">
   <button id="circle" title="Circle (1)" aria-keyshortcuts="1"><i></i><span>Circle</span><kbd>1</kbd></button>
   <button id="square" data-variant="plain" title="Square (2)" aria-haspopup="true" aria-expanded="false" aria-keyshortcuts="2"><i></i><span>Square</span><kbd>2</kbd></button>
+  <button id="text" title="Text (4)" aria-keyshortcuts="4"><i aria-hidden="true">T</i><span>Text</span><kbd>4</kbd></button>
   <button id="link" data-variant="simple" title="Simple link (3)" aria-haspopup="true" aria-expanded="false" aria-keyshortcuts="3" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <g id="linkEnds">
@@ -152,6 +153,11 @@
     <div id="groupSize" hidden>
       <div class="pair">
         <label>Width<input name="width" type="number" min="24" step="any"></label>
+        <button id="linkSize" type="button" aria-pressed="false" aria-label="Link width and height" title="Link width and height to scale the font proportionally">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 14l4-4M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3"/>
+          </svg>
+        </button>
         <label>Height<input name="height" type="number" min="24" step="any"></label>
       </div>
     </div>

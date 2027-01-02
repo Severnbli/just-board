@@ -30,7 +30,7 @@ export function resolvePoint(shapes, point) {
   if (!point.id) return point
   const shape = shapes.find(item => item.id === point.id)
   const edge = borderPoint(shape, point.x, point.y)
-  return { x: shape.x + edge.x * shape.size, y: shape.y + edge.y * shape.size }
+  return { x: shape.x + edge.x * shape.size, y: shape.y + edge.y * (shape.height ?? shape.size) }
 }
 
 export function faceEachOther(shapes, from, to, reconnect = false) {
@@ -39,16 +39,15 @@ export function faceEachOther(shapes, from, to, reconnect = false) {
     if (!reconnect && Math.hypot(anchor.x - 0.5, anchor.y - 0.5) > 0.05) continue
     const shape = shapes.find(item => item.id === anchor.id)
     const target = shapes.find(item => item.id === other.id)
-    const radius = target.size / 2
-    const x = (target.x + radius - shape.x) / shape.size
-    const y = (target.y + radius - shape.y) / shape.size
+    const x = (target.x + target.size / 2 - shape.x) / shape.size
+    const y = (target.y + (target.height ?? target.size) / 2 - shape.y) / (shape.height ?? shape.size)
     Object.assign(anchor, borderPoint(shape, x, y))
   }
 }
 
 function closest(shape, target) {
   const x = (target.x - shape.x) / shape.size
-  const y = (target.y - shape.y) / shape.size
+  const y = (target.y - shape.y) / (shape.height ?? shape.size)
   const radius = cornerRadius(shape)
   if (radius) {
     const offset = cornerOffset(shape, x, y)
@@ -67,9 +66,9 @@ export function snapTarget(shapes, point, range) {
     const shape = shapes[i]
     if (shape.type === 'link') continue
     const x = (point.x - shape.x) / shape.size
-    const y = (point.y - shape.y) / shape.size
+    const y = (point.y - shape.y) / (shape.height ?? shape.size)
     const offset = cornerOffset(shape, x, y)
-    const distance = (Math.hypot(offset.x, offset.y) - cornerRadius(shape)) * shape.size
+    const distance = Math.hypot(offset.x * shape.size, offset.y * (shape.height ?? shape.size)) - cornerRadius(shape) * shape.size
     if (distance <= 0) return { shape, point: { x, y } }
     // Allow for rounding when converting the normalized border distance back to pixels.
     if (distance <= range + 1e-9 && (!nearest || distance < nearest.distance)) {
@@ -91,13 +90,14 @@ export function nearestBorders(shapes, from, to) {
   if (from.id === to.id) return
   const first = shapes.find(shape => shape.id === from.id)
   const second = shapes.find(shape => shape.id === to.id)
-  const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 })
-  if (first.type === 'square' && second.type === 'square') {
+  const center = shape => ({ x: shape.x + shape.size / 2, y: shape.y + (shape.height ?? shape.size) / 2 })
+  if (first.type !== 'circle' && second.type !== 'circle') {
     // Use the middle of the shared span when parallel edges face each other.
     const target = {}
     for (const axis of ['x', 'y']) {
       const low = Math.max(first[axis], second[axis])
-      const high = Math.min(first[axis] + first.size, second[axis] + second.size)
+      const extent = shape => axis === 'x' ? shape.size : shape.height ?? shape.size
+      const high = Math.min(first[axis] + extent(first), second[axis] + extent(second))
       target[axis] = (low + high) / 2
     }
     const a = closest(first, target)
@@ -204,7 +204,8 @@ function angleFromNormal(shapes, endpoint, anchor, target) {
   if (!endpoint.id) return 0
   const shape = shapes.find(item => item.id === endpoint.id)
   let nx = anchor.x - shape.x - shape.size / 2
-  let ny = anchor.y - shape.y - shape.size / 2
+  const height = shape.height ?? shape.size
+  let ny = anchor.y - shape.y - height / 2
   if (cornerRadius(shape)) {
     const offset = cornerOffset(shape, (anchor.x - shape.x) / shape.size, (anchor.y - shape.y) / shape.size)
     nx = offset.x
@@ -215,8 +216,10 @@ function angleFromNormal(shapes, endpoint, anchor, target) {
   let forward = dx * nx + dy * ny
   let sideways = dx * ny - dy * nx
   if (!cornerRadius(shape)) {
-    const corner = Math.abs(Math.abs(nx) - Math.abs(ny)) < 1e-8 * shape.size
-    const horizontal = corner ? dx * nx >= dy * ny : Math.abs(nx) > Math.abs(ny)
+    const horizontalEdge = Math.abs(nx) / shape.size
+    const verticalEdge = Math.abs(ny) / height
+    const corner = Math.abs(horizontalEdge - verticalEdge) < 1e-8
+    const horizontal = corner ? dx * nx >= dy * ny : horizontalEdge > verticalEdge
     forward = horizontal ? dx * nx : dy * ny
     sideways = horizontal ? -dy * nx : dx * ny
   }

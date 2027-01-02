@@ -53,6 +53,7 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 | 1 | Circle | Place a circle centered on the pointer. |
 | 2 | Square | Place a square centered on the pointer. |
 | 3 | Link | Click two points to place a link. |
+| 4 | Text | Place a text figure centered on the pointer. |
 | Q | Select | Click a shape or drag a selection box. |
 | W | Move | Drag a shape, selection or link. |
 | E | Pan | Drag the board. |
@@ -61,15 +62,16 @@ Editor shortcuts use physical key positions. The labels below refer to the US QW
 
 In Move, Select or Pan, Ctrl+left-click a shape or link to toggle it in the selection. You can select any combination of shapes and links. Ctrl+left-click on blank space keeps the selection.
 
-Click Circle or Square in the toolbar or choose Plain or Note from the Square menu to place a shape immediately at the center of the screen on the front layer. Drag it to move it. Drag the selected shape's lower-right handle to resize it. Click blank space to deselect.
+Click Circle, Square or Text in the toolbar or choose Plain or Note from the Square menu to place a shape immediately at the center of the screen on the front layer. Drag it to move it. Drag the lower-right handle to scale the selection and its fonts proportionally around the center. Click blank space to deselect.
 
-Press 1 or 2 to preview a shape at the pointer. While the preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
+Press 1, 2 or 4 to preview a shape at the pointer. While the preview follows the pointer, left-click or right-click to place it and return to Move. Escape cancels the preview. The initial size is up to 120 screen pixels. Placement converts the size and default font sizes to board units at the current zoom. Resizing a shape or group scales the title and description font sizes with each shape.
 
 Hold the left mouse button still for 350 ms in Move or Pan to use Select until you release it. Use Select to click a shape or link or left-drag a selection box. The box selects shapes whose bounds it touches and links whose paths it crosses or contains. Switch to Move to drag the selection together. Use Move to edit shapes or Pan to drag the board. Hold the middle mouse button and drag to pan temporarily in either mode. Moving more than 4 screen pixels before the hold timer expires cancels temporary selection.
 
 ## Inspector and titles
 
 - Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
+- Text opens the title editor on placement. Adjust Width and Height independently in the inspector or drag a side handle on a single Text figure. These adjustments preserve the font size. Use the chain button between Width and Height to scale both dimensions and the font proportionally in the inspector. Group dimensions stay linked. Use Color to change the lettering.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
 - Use Color to change figure fills and link strokes. Choose a preset or click the color circle for a custom color. Use the pipette to preview the color under the pointer and click to apply it. Shift+click the pipette to sample the screen in browsers with a native eyedropper. Escape cancels sampling. Randomize assigns each selected item its own color. Reset restores the original colors.
