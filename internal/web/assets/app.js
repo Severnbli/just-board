@@ -492,6 +492,12 @@ linkType.onchange = () => {
 linkType.onkeydown = event => event.stopPropagation()
 
 const properties = document.querySelector('#properties')
+const linkSize = document.querySelector('#linkSize')
+let linkedTextSize = false
+linkSize.onclick = () => {
+  linkedTextSize = !linkedTextSize
+  renderInspector()
+}
 const inputs = Object.fromEntries([...properties.querySelectorAll('input, textarea')].map(input => [input.name, input]))
 
 const fillControls = document.querySelector('#fillControls')
@@ -619,6 +625,10 @@ function renderInspector() {
   showInput(inputs.x, bounds.left + (centered ? bounds.width / 2 : 0))
   showInput(inputs.y, -(bounds.top + (centered ? bounds.height / 2 : 0)))
   const separateAxes = !group && first?.type === 'text'
+  linkSize.disabled = group
+  linkSize.ariaPressed = String(group || linkedTextSize)
+  linkSize.title = group ? 'Group dimensions scale proportionally' :
+    linkedTextSize ? 'Unlink width and height' : 'Link width and height to scale the font proportionally'
   document.querySelector('#singleSize').hidden = group || separateAxes || !!links.length
   document.querySelector('#groupSize').hidden = (!group && !separateAxes) || !!links.length
   const color = itemColor(selected[0])
@@ -642,8 +652,8 @@ function renderInspector() {
   const type = figures.every(shape => shape.type === first.type) ? first.type : 'mixed'
   figureName.textContent = type[0].toUpperCase() + type.slice(1)
   showInput(inputs.size, first.size)
-  inputs.width.min = separateAxes ? 24 : rounded(bounds.width * 24 / bounds.smallest)
-  inputs.height.min = separateAxes ? 24 : rounded(bounds.height * 24 / bounds.smallest)
+  inputs.width.min = separateAxes && !linkedTextSize ? 24 : rounded(bounds.width * 24 / bounds.smallest)
+  inputs.height.min = separateAxes && !linkedTextSize ? 24 : rounded(bounds.height * 24 / bounds.smallest)
   showInput(inputs.width, bounds.width)
   showInput(inputs.height, bounds.height)
   inputs.description.closest('.textFields').hidden = !figures.every(shape => shape.variant === 'note')
@@ -666,7 +676,7 @@ function resizeText(original, width, height) {
 }
 
 function resizeField(bounds, originals, name, value) {
-  if (originals.length === 1 && originals[0].type === 'text') {
+  if (!linkedTextSize && originals.length === 1 && originals[0].type === 'text') {
     resizeText(originals[0], name === 'width' ? value : bounds.width, name === 'height' ? value : bounds.height)
   } else {
     const extent = name === 'height' ? bounds.height : bounds.width
@@ -739,7 +749,7 @@ properties.onpointerdown = event => {
     input, id: event.pointerId, x: event.clientX, y: event.clientY,
     bounds, extent, distance: 0,
     value: extent ?? (input.value === '' ? initial : input.valueAsNumber),
-    minimum: extent && (selected.length > 1 || first.type !== 'text') ?
+    minimum: extent && (linkedTextSize || selected.length > 1 || first.type !== 'text') ?
       extent * 24 / bounds.smallest : input.min === '' ? -Infinity : Number(input.min),
     originals: movement ? [] : selected.map(shape => ({ ...shape })),
     movement,

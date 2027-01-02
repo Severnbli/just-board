@@ -71,7 +71,7 @@ Hold the left mouse button still for 350 ms in Move or Pan to use Select until y
 ## Inspector and titles
 
 - Closing the inspector or switching shapes saves the active field. Title and Description each have a separate font size control.
-- Text opens the title editor on placement. Adjust Width and Height independently in the inspector or drag a side handle on a single Text figure. These adjustments preserve the font size. Use Color to change the lettering.
+- Text opens the title editor on placement. Adjust Width and Height independently in the inspector or drag a side handle on a single Text figure. These adjustments preserve the font size. Use the chain button between Width and Height to scale both dimensions and the font proportionally in the inspector. Group dimensions stay linked. Use Color to change the lettering.
 - Right-click Square to choose Plain or Note. The 2 shortcut uses the chosen variant. Note has a title above a divider and a multiline description below it. Edit either section in the inspector or double-click it on the board. In the description, Enter adds a line and Ctrl+Enter commits the text.
 - Double-click a shape to edit its title inline. Two clicks on the same shape within 500 ms qualify. Enter or blur commits the title. Escape restores the previous title.
 - Use Color to change figure fills and link strokes. Choose a preset or click the color circle for a custom color. Use the pipette to preview the color under the pointer and click to apply it. Shift+click the pipette to sample the screen in browsers with a native eyedropper. Escape cancels sampling. Randomize assigns each selected item its own color. Reset restores the original colors.
